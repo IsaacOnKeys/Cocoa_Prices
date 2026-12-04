@@ -12,6 +12,8 @@ PROJECT = "cocoa-prices-430315"
 COMPOSE = ["docker", "compose"]
 CONTAINER = "airflow-airflow-scheduler-1"
 READINESS = """
+import os
+os.environ['_AIRFLOW_PROCESS_CONTEXT'] = 'server'
 from airflow.models import Variable
 from airflow.providers.google.common.hooks.base_google import GoogleBaseHook
 from google.auth.transport.requests import Request

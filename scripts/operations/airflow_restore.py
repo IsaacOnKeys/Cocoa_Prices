@@ -108,7 +108,8 @@ def restore_check(receipt_reference):
                 flags.extend(["--env", "AIRFLOW_CONFIG=/restore-config/airflow.cfg"])
             flags.extend(["--env", "AIRFLOW__CORE__PLUGINS_FOLDER=/restore-plugins"])
             check = """
-import json,runpy
+import json,os,runpy
+os.environ['_AIRFLOW_PROCESS_CONTEXT'] = 'server'
 from airflow.models import Connection,DagModel,DagRun,TaskInstance,Variable
 from airflow.providers.google.common.hooks.base_google import GoogleBaseHook
 from airflow.utils.session import create_session

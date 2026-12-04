@@ -20,6 +20,8 @@ Startup derives a domain-separated JWT signing key from the existing Fernet
 secret, without printing either key. All Airflow services share that key.
 Fernet rotation therefore also requires restarting all services together.
 Existing FAB users and encrypted connections/Variables are retained.
+Administrative readiness and restore subprocesses explicitly select Airflow's
+server context for metadata access; task code continues to use the Execution API.
 
 The new Compose definition uses `airflow_postgres16-db-volume`. Never point
 PostgreSQL 16 at the original PostgreSQL 13 data directory. `airflow-init` is
