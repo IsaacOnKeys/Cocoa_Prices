@@ -62,10 +62,10 @@ def writer(monkeypatch):
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(DAG), 'exec'), scope)
     run = SimpleNamespace(dag_id='cocoa_daily', run_id='unit-manifest', run_type='scheduled',
                           start_date=datetime(2026, 10, 30, 18, tzinfo=timezone.utc),
-                          data_interval_end=datetime(2026, 10, 30, 18, tzinfo=timezone.utc),
-                          get_task_instances=Mock(return_value=[SimpleNamespace(task_id='run_bq_pipeline', state='success'),
-                                                                SimpleNamespace(task_id='summary', state='running')]))
+                          data_interval_end=datetime(2026, 10, 30, 18, tzinfo=timezone.utc))
     ti = Mock(task_id='summary', try_number=1)
+    ti.get_task_states.return_value = {run.run_id: dict.fromkeys(
+        ['capture_baseline', 'trigger_cocoa', 'wait_cocoa_rows', 'run_bq_pipeline'], 'success')}
     values = {'capture_baseline': {'business_date': '2026-10-30'},
               'wait_cocoa_rows': {'acquisition_id': 'b'*64, 'receipt_generation': '123', 'observations': 4},
               'run_bq_pipeline': {'release_id': 'known'}}
@@ -100,7 +100,7 @@ def test_success_manifest_preserves_exact_input_and_configuration(writer):
 @pytest.mark.parametrize('state', ['failed', 'upstream_failed', 'skipped', None])
 def test_failed_or_missing_upstream_is_archived_and_cannot_turn_dag_green(writer, state):
     w = writer
-    w.run.get_task_instances.return_value[0].state = state
+    w.ti.get_task_states.return_value[w.run.run_id]['run_bq_pipeline'] = state
     with pytest.raises(w.Fail, match='manifest saved'):
         w.ns['record_run_manifest_fn'](w.ti, w.run)
     params = w.client.query.call_args.kwargs['job_config'].query_parameters
@@ -110,12 +110,22 @@ def test_failed_or_missing_upstream_is_archived_and_cannot_turn_dag_green(writer
 def test_prepublication_failure_still_has_run_identity_and_no_release_job_lookup(writer):
     w = writer
     w.values.clear()
-    w.run.get_task_instances.return_value[0].state = 'upstream_failed'
+    w.ti.get_task_states.return_value[w.run.run_id]['run_bq_pipeline'] = 'upstream_failed'
     document = w.ns['_run_manifest_document'](w.ti, w.run, w.client)
     assert document['business_date'] == '2026-10-30' and document['run_scope'] is None
     assert len(document['release_id']) == 64 and document['accepted_sources'] == {'cocoa': None}
     assert document['bigquery_jobs'] == []
     w.client.get_job.assert_not_called()
+
+
+def test_missing_task_in_execution_api_response_cannot_report_success(writer):
+    w = writer
+    del w.ti.get_task_states.return_value[w.run.run_id]['trigger_cocoa']
+    document = w.ns['_run_manifest_document'](w.ti, w.run, w.client)
+    assert document['outcome'] == 'failed' and document['task_states']['trigger_cocoa'] is None
+    w.ti.get_task_states.assert_called_once_with(
+        dag_id=w.run.dag_id, run_ids=[w.run.run_id],
+        task_ids=['capture_baseline', 'run_bq_pipeline', 'trigger_cocoa', 'wait_cocoa_rows'])
 
 
 def test_actual_release_jobs_include_billing_metadata_without_error_bodies(writer):

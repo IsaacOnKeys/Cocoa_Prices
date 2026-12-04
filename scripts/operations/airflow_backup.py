@@ -130,7 +130,7 @@ def export_image(image, destination):
 
 def runtime_files():
     base = Path("/opt/airflow")
-    files = [p for p in base.iterdir() if p.name in {".env", "Dockerfile", "requirements.txt"}
+    files = [p for p in base.iterdir() if p.name in {".env", "Dockerfile", "requirements.txt", "constraints-python311.txt"}
              or p.name in {"docker-compose.yaml", "docker-compose.yml", "docker-compose.override.yaml",
                            "docker-compose.override.yml", "compose.yaml", "compose.yml", "compose.override.yaml", "compose.override.yml"}]
     for folder in ("config", "dags", "plugins"):

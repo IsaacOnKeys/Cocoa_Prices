@@ -50,10 +50,11 @@ def test_event_has_searchable_run_identity_and_an_explicit_timeout(logger,outcom
     assert 'Authorization' not in json.dumps(body)
 
 
-def test_logging_failure_preserves_delivery_and_hides_sdk_error_text(logger):
+def test_logging_failure_preserves_delivery_and_hides_sdk_error_text(logger, caplog):
     logger.session.post.side_effect=RuntimeError('SECRET_CANARY')
     assert logger.write(logger.ti,{'event':'run_completed','outcome':'success'}) is False
-    assert 'SECRET_CANARY' not in str(logger.ti.log.warning.call_args)
+    assert 'Central operational log unavailable' in caplog.text
+    assert 'SECRET_CANARY' not in caplog.text
 
 
 def test_credential_failure_is_not_a_new_pipeline_failure(logger):

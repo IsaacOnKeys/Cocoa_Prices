@@ -1,3 +1,15 @@
-apache-airflow==2.10.2
-apache-airflow-providers-google==10.22.0
-pendulum==3.0.0
+apache-airflow==3.4.0
+apache-airflow-providers-google==22.8.0
+apache-airflow-providers-fab==3.10.2
+apache-airflow-providers-standard==1.21.0
+pendulum==3.3.0
+
+# Patch vulnerable packages bundled in the official base image.
+apache-airflow-providers-smtp==3.2.2
+dnspython==2.9.2
+litellm==1.109.5
+soupsieve==4.0.0
+tornado==6.6.1
+google-cloud-aiplatform[evaluation]==2.9.0
+filelock==4.2.6
+huggingface-hub==1.33.0

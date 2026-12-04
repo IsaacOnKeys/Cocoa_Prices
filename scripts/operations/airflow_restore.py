@@ -16,7 +16,7 @@ from airflow_backup import BUCKET, MAX_IMAGE, MAX_STATE, PROJECT, PROJECT_NUMBER
 
 # Public, immutable bootstrap with Airflow's required Fernet dependency. Restore
 # can start on a replacement VM with Docker/gcloud/Python, without live Airflow.
-RECOVERY_IMAGE = "apache/airflow:2.10.2-python3.11@sha256:7c68d8ac3cf1b2c69eeb91da64c1578dc8376d33abf34267bf6e547d071cae39"
+RECOVERY_IMAGE = "apache/airflow:3.4.0-python3.11@sha256:be92e15d57c5be726fc39a91cd09cce8f7488483b67979e0fb74c1a2c7cfb4e2"
 
 
 def read_backup(reference, temporary):

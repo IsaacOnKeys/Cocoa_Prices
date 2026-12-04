@@ -1,6 +1,7 @@
 """Bounded VM startup/readiness and a recorded, recoverable hard shutdown."""
 
 import json
+import hashlib
 import os
 import subprocess
 import sys
@@ -70,7 +71,9 @@ def start():
                    "--secret=airflow-fernet-key", "--project=" + PROJECT], 30)
     if not key:
         raise RuntimeError("Fernet key unavailable")
-    env = dict(os.environ, AIRFLOW__CORE__FERNET_KEY=key)
+    # Domain-separated signing key, shared across services without another secret.
+    jwt_key = hashlib.sha256(b"cocoa-airflow-api-jwt-v1\0" + key.encode()).hexdigest()
+    env = dict(os.environ, AIRFLOW__CORE__FERNET_KEY=key, AIRFLOW__API_AUTH__JWT_SECRET=jwt_key)
     command(COMPOSE + ["up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "240"], 250, env)
     result = command(COMPOSE + ["exec", "-T", "airflow-scheduler", "python", "-c", READINESS], 30, env)
     if result.splitlines()[-1:] != ["READY"]:
@@ -89,7 +92,8 @@ def stop():
              message="Could not inspect Airflow at shutdown; reconcile retained metadata and warehouse jobs")
     # Compose parses required interpolation even for stop. This placeholder is
     # never installed into a container; stopping must not depend on Secret Manager.
-    env = dict(os.environ, AIRFLOW__CORE__FERNET_KEY="unused-for-stop")
+    env = dict(os.environ, AIRFLOW__CORE__FERNET_KEY="unused-for-stop",
+               AIRFLOW__API_AUTH__JWT_SECRET="unused-for-stop")
     command(COMPOSE + ["stop", "--timeout", "20"], 45, env)
 
 

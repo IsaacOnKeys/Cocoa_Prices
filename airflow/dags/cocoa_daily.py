@@ -8,44 +8,42 @@ import uuid
 from pathlib import Path
 
 import pendulum
-from airflow import DAG
-from airflow.exceptions import AirflowException, AirflowFailException
-from airflow.models import Variable
-from airflow.models.baseoperator import chain
-from airflow.operators.python import PythonOperator
+from airflow.sdk import DAG, Variable, chain
+from airflow.sdk.exceptions import AirflowException, AirflowFailException
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.google.cloud.hooks.bigquery import BigQueryHook
 from airflow.providers.google.cloud.hooks.pubsub import PubSubHook
 from airflow.providers.google.cloud.hooks.gcs import GCSHook
-from airflow.sensors.python import PythonSensor
+from airflow.providers.standard.sensors.python import PythonSensor
 from airflow.utils.trigger_rule import TriggerRule
 
 # ===== Config =====
 TZ = pendulum.timezone("Europe/Berlin")
 
-GCP_PROJECT = Variable.get("GCP_PROJECT", default_var="cocoa-prices-430315")
-BQ_LOC = Variable.get("BQ_LOCATION", default_var="europe-west3")
-BQ_PROC = Variable.get("BQ_PROC", default_var="analytics_delivery.run_daily_pipeline")
+GCP_PROJECT = Variable.get("GCP_PROJECT", default="cocoa-prices-430315")
+BQ_LOC = Variable.get("BQ_LOCATION", default="europe-west3")
+BQ_PROC = Variable.get("BQ_PROC", default="analytics_delivery.run_daily_pipeline")
 BQ_PROC_FQN = f"{GCP_PROJECT}.{BQ_PROC}"
 # Deployment pins the verified routine body before installing this DAG.
 RELEASE_PROCEDURE_SHA256 = "974c1ea981a41a82f680505a92913f0df50e5f359ae36e259a54d355e07235e3"
 
 BQ_STG = {
     "cocoa": Variable.get(
-        "BQ_STAGING_COCOA", default_var=f"{GCP_PROJECT}.stream_staging.cocoa_prices"
+        "BQ_STAGING_COCOA", default=f"{GCP_PROJECT}.stream_staging.cocoa_prices"
     ),
     "oil": Variable.get(
-        "BQ_STAGING_OIL", default_var=f"{GCP_PROJECT}.stream_staging.oil_prices"
+        "BQ_STAGING_OIL", default=f"{GCP_PROJECT}.stream_staging.oil_prices"
     ),
     "weather": Variable.get(
         "BQ_STAGING_WEATHER",
-        default_var=f"{GCP_PROJECT}.stream_staging.precipitation_moisture",
+        default=f"{GCP_PROJECT}.stream_staging.precipitation_moisture",
     ),
 }
 
 # Receipt/staging completion, not an increasing timestamp or physical row count.
-PROGRESS_TIMEOUT_MIN = int(Variable.get("PROGRESS_TIMEOUT_MIN", default_var="10"))
-PROGRESS_POLL_SEC = int(Variable.get("PROGRESS_POLL_SEC", default_var="20"))
-COVERAGE_BUCKET = Variable.get("COVERAGE_RECEIPT_BUCKET", default_var="raw-historic-data")
+PROGRESS_TIMEOUT_MIN = int(Variable.get("PROGRESS_TIMEOUT_MIN", default="10"))
+PROGRESS_POLL_SEC = int(Variable.get("PROGRESS_POLL_SEC", default="20"))
+COVERAGE_BUCKET = Variable.get("COVERAGE_RECEIPT_BUCKET", default="raw-historic-data")
 if not 1 <= PROGRESS_TIMEOUT_MIN <= 10 or not 1 <= PROGRESS_POLL_SEC <= 60:
     raise ValueError("Daily completion timeout must be 1-10 minutes and polling 1-60 seconds")
 SOURCE_CONTRACT = {
@@ -55,10 +53,10 @@ SOURCE_CONTRACT = {
 }
 
 # Producer triggers
-COCOA_FN_URL = Variable.get("COCOA_FN_URL", default_var=None)
-OIL_TRIGGER_TOPIC = Variable.get("OIL_TRIGGER_TOPIC", default_var="eia-oil-trigger")
+COCOA_FN_URL = Variable.get("COCOA_FN_URL", default=None)
+OIL_TRIGGER_TOPIC = Variable.get("OIL_TRIGGER_TOPIC", default="eia-oil-trigger")
 WEATHER_TRIGGER_TOPIC = Variable.get(
-    "WEATHER_TRIGGER_TOPIC", default_var="weather-trigger"
+    "WEATHER_TRIGGER_TOPIC", default="weather-trigger"
 )
 
 # Feed registry. Daily consumers run independently of this VM on Cloud Run.
@@ -121,6 +119,7 @@ def capture_baseline_fn(ti, dag_run):
 
 def _emit_operational_event(ti, payload):
     """A small structured log; telemetry failure must not undo an accepted release."""
+    import logging
     try:
         from airflow.providers.google.common.hooks.base_google import GoogleBaseHook
         from google.auth.transport.requests import AuthorizedSession
@@ -137,7 +136,7 @@ def _emit_operational_event(ti, payload):
         response.raise_for_status()
         return True
     except Exception:
-        ti.log.warning("Central operational log unavailable; use the durable run manifest and local task logs")
+        logging.getLogger("airflow.task").warning("Central operational log unavailable; use the durable run manifest and local task logs")
         return False
 
 
@@ -331,6 +330,7 @@ def _staged_inventory(feed_key, table_fqn, identity, acquired_at, invoked_at, de
 
 
 def make_wait_callable(feed_key: str, table_fqn: str):
+    import logging
     def _wait_once(**ctx):
         ti, dag_run = ctx["ti"], ctx["dag_run"]
         scope = ti.xcom_pull(task_ids="capture_baseline", key="baseline")
@@ -341,7 +341,7 @@ def make_wait_callable(feed_key: str, table_fqn: str):
         deadline = time.monotonic()+45
         completion = _latest_completion(feed_key, identity, scope, trigger["invocation_started_at"], deadline)
         if not completion:
-            ti.log.info("Feed %s: awaiting current acquisition completion (%s)", feed_key, identity)
+            logging.getLogger("airflow.task").info("Feed %s: awaiting current acquisition completion (%s)", feed_key, identity)
             return False
         _, document, object_name, generation, digest = completion
         ages = _source_ages(feed_key, document, scope)
@@ -358,7 +358,7 @@ def make_wait_callable(feed_key: str, table_fqn: str):
                     raise AirflowFailException(f"{feed_key}: staged missingness contradicts source evidence")
             found.add(key)
         if found != set(expected):
-            ti.log.info("Feed %s: complete source inventory=%s, staged revisions=%s", feed_key, len(expected), len(found))
+            logging.getLogger("airflow.task").info("Feed %s: complete source inventory=%s, staged revisions=%s", feed_key, len(expected), len(found))
             return False
         ti.xcom_push(key="accepted_source", value={"acquisition_id": identity, "acquired_at": document["acquired_at"],
             "receipt_object": object_name, "receipt_generation": generation, "receipt_sha256": digest,
@@ -373,7 +373,7 @@ def make_wait_callable(feed_key: str, table_fqn: str):
         except AirflowFailException:
             raise
         except AirflowException:
-            ctx["ti"].log.warning("Feed %s: completion IO unavailable; retrying within the sensor deadline", feed_key)
+            logging.getLogger("airflow.task").warning("Feed %s: completion IO unavailable; retrying within the sensor deadline", feed_key)
             return False
 
     return _wait_callable
@@ -471,6 +471,7 @@ def _run_release_job(client, request, before_submit=None):
 
 
 def run_release_fn(ti, dag_run, before_submit=None):
+    import logging
     client = BigQueryHook(gcp_conn_id="gcp_default", location=BQ_LOC).get_client(project_id=GCP_PROJECT, location=BQ_LOC)
     try:
         body = client.get_routine(BQ_PROC_FQN, retry=None, timeout=30).body
@@ -479,7 +480,7 @@ def run_release_fn(ti, dag_run, before_submit=None):
     request = _release_request(ti, dag_run, body)
     ti.xcom_push(key="release_request", value={"release_id": request["release_id"], "code_id": request["code_id"]})
     result = _run_release_job(client, request, before_submit=before_submit)
-    ti.log.info("Published release %s with model %s in job %s", result["release_id"], result["model_id"], result["job_id"])
+    logging.getLogger("airflow.task").info("Published release %s with model %s in job %s", result["release_id"], result["model_id"], result["job_id"])
     return result
 
 
@@ -491,7 +492,12 @@ def _run_manifest_document(ti, dag_run, client):
     kind = getattr(dag_run.run_type, "value", dag_run.run_type)
     business = (scope["business_date"] if scope else
                 _utc(dag_run.data_interval_end if kind == "scheduled" else dag_run.start_date).astimezone(TZ).date().isoformat())
-    states = {task.task_id: task.state for task in dag_run.get_task_instances() if task.task_id != ti.task_id}
+    expected = ["capture_baseline", "run_bq_pipeline"]
+    expected.extend(f"trigger_{feed}" for feed in SOURCE_CONTRACT)
+    expected.extend(f"wait_{feed}_rows" for feed in SOURCE_CONTRACT)
+    observed = ti.get_task_states(dag_id=dag_run.dag_id, run_ids=[dag_run.run_id],
+                                  task_ids=expected).get(dag_run.run_id, {})
+    states = {task_id: observed.get(task_id) for task_id in expected}
     outcome = "success" if states and all(state == "success" for state in states.values()) else "failed"
     config = {"project": GCP_PROJECT, "location": BQ_LOC, "procedure": BQ_PROC_FQN,
               "staging": BQ_STG, "coverage_bucket": COVERAGE_BUCKET, "source_contract": SOURCE_CONTRACT,
@@ -523,6 +529,7 @@ def _run_manifest_document(ti, dag_run, client):
 
 
 def record_run_manifest_fn(ti, dag_run, **_):
+    import logging
     from google.api_core.exceptions import NotFound
     from google.cloud import bigquery
 
@@ -555,7 +562,7 @@ def record_run_manifest_fn(ti, dag_run, **_):
     if not _same_release_job(job.to_api_repr()["configuration"]["query"], request):
         raise AirflowFailException("Manifest job is bound to a different run snapshot")
     job.result(timeout=40, job_retry=None)
-    ti.log.info("Run manifest %s: release=%s outcome=%s job=%s", manifest_id,
+    logging.getLogger("airflow.task").info("Run manifest %s: release=%s outcome=%s job=%s", manifest_id,
                 document["release_id"], document["outcome"], job_id)
     _emit_operational_event(ti, {"event": "run_completed", "dag_id": dag_run.dag_id,
         "dag_run_id": dag_run.run_id, "release_id": document["release_id"],

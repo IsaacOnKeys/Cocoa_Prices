@@ -52,7 +52,7 @@ jobs:
           docker run --rm --network none
           -e AIRFLOW_HOME=/tmp/isolated-airflow
           -e AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////tmp/isolated-airflow/airflow.db
-          -e AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+          -e AIRFLOW__CORE__EXECUTOR=LocalExecutor
           -e AIRFLOW__CORE__LOAD_EXAMPLES=False
           -v "$PWD:/workspace:ro" --entrypoint python cocoa-airflow:component
           /workspace/scripts/diagnostics/validate_airflow_runtime.py
