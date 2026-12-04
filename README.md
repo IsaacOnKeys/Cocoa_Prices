@@ -6,8 +6,8 @@ Built end to end across Python ingestion, warehouse modeling, infrastructure,
 security, BI and operations, it demonstrates how to turn external data into
 validated, traceable and recoverable analytical products.
 
-**Stack:** Python 3.11 · Cloud Run functions · Pub/Sub · Cloud Storage · Airflow ·
-Docker Compose / PostgreSQL · BigQuery / BigQuery ML · Apache Beam · Terraform ·
+**Stack:** Python 3.11 · Cloud Run functions · Pub/Sub · Cloud Storage · Airflow 3.4 ·
+Docker Compose / PostgreSQL 16 · BigQuery / BigQuery ML · Apache Beam · Terraform ·
 Cloud Monitoring · GitHub Actions
 
 **[Explore the dashboard](https://datastudio.google.com/reporting/0458444b-cbb3-4adf-afad-6e9b2ebb93ff)**
@@ -191,9 +191,10 @@ weekly/manual dependency audits run in a separate [security workflow](.github/wo
   review alongside technical usage controls.
   [Service evidence](docs/operations/operational-handoff.md), [cost measurements](docs/operations/finops.md)
 - **Explicit security and access scope:** scoped IAM, private administration and
-  dependency audits support the portfolio deployment. Airflow 2.10.2 and optional
-  Beam dependencies retain documented security advisories; the temporary Airflow
-  exception is due for review November 30, 2026. Main workloads use regional
+  dependency audits support the portfolio deployment. Airflow 3.4 and PostgreSQL 16
+  replace the former Airflow 2 exception through a
+  [verified metadata migration](docs/operations/airflow3-migration.md). Optional
+  Beam dependencies retain documented security advisories. Main workloads use regional
   infrastructure, with automatically replicated secrets and global logs. Public
   BI uses delegated owner credentials and query allowance; source-level caching
   means charts can briefly display different release context.

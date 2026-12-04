@@ -28,6 +28,13 @@ PostgreSQL 16 at the original PostgreSQL 13 data directory. `airflow-init` is
 an explicit maintenance-profile migration command; ordinary startup does not
 run database migrations or create replacement users.
 
+Supply the existing database URI and PostgreSQL password through the private
+runtime `.env`; the public Compose definition contains only required variable
+references. Preserve its preimage when externalizing values from an older
+installed Compose file. Prepare `/opt/airflow/config` with owner UID 1001 and
+group 0 so the application can create its configuration file. Preserve existing
+DAG, log and plugin ownership; application containers continue to run as 1001:0.
+
 ## Controlled cutover and rollback
 
 1. Record the original VM power/pause state, installed files, image IDs and
@@ -61,8 +68,38 @@ its preservation is separate from BigQuery tables and retained source archives.
 
 ## Validation status
 
-Local validation on December 4, 2026: 685 unit/contract tests passed; the native
-Airflow 3 probe imports all nine application tasks and verifies source failure,
-blocked downstream publication and Execution API state reads. The candidate
-passes `pip check` and the dependency advisory audit. Live promotion evidence
-is recorded after the metadata-copy and runtime gates complete.
+Validation on December 4, 2026:
+
+- 685 unit/contract tests passed, with Ruff and Python/shell syntax checks.
+  The native probe passed locally and on the VM. A disposable full service
+  stack also verified login and actual LocalExecutor task execution over HTTP.
+- The deployed 441-package graph exactly matched its constraints, passed
+  `pip check`, and had no known Python advisories in the recorded audit.
+- Metadata comparison preserved 425 runs, 6,489 current task instances,
+  17 Variables and two connections, including decrypted fingerprints and user
+  records. Task comparisons normalized the old `map_index` to Airflow 3.4's
+  `region_index` and selected current `working_set` rows.
+- All deployed service health checks passed. The retained user authenticated,
+  all nine tasks were visible, Google credentials refreshed and the unchanged
+  warehouse procedure pin matched.
+- A new encrypted backup restored successfully into isolation in **157.86
+  seconds**, including metadata, Fernet decryption, Google credential refresh,
+  DAG import and scheduler health. Isolated restore resources were cleaned up.
+  The original PostgreSQL 13 volume and image remain available for rollback.
+  The original unpaused DAG setting was restored while services were stopped.
+  The VM was returned to its original stopped state.
+- No supplier acquisition, model training or warehouse publication was run.
+  A proposed live ingestion/publication test was rejected by automatic approval
+  review as outside the migration authorization; it requires separate approval.
+
+Deployed application source: `542c913d05e84d11dd85c8217abd0384c514e5cf`.
+Image: `sha256:0e912f2711fdd4af5400368436af81539115599360af6106aec62c7ad47005b8`.
+Bundle manifest SHA256:
+`4ac3e2330729cd85336bdbcb9e9e539db99784b21002c87288774c532db2f401`.
+The post-upgrade backup receipt is
+`gs://cocoa-prices-430315-runtime-backups/runtime/20261204T114611Z_61ce1308108e42b08991bd081f11ae89.json`,
+generation `1796384771467992`.
+
+Private receipts and configuration preimages are retained under
+`/opt/airflow/migration-airflow3-20261204/` on the VM, with local validation
+evidence in `.build/airflow3/`. Credential-bearing preimages remain outside Git.
