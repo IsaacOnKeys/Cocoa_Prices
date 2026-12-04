@@ -88,9 +88,8 @@ Validation on December 4, 2026:
   The original PostgreSQL 13 volume and image remain available for rollback.
   The original unpaused DAG setting was restored while services were stopped.
   The VM was returned to its original stopped state.
-- No supplier acquisition, model training or warehouse publication was run.
-  A proposed live ingestion/publication test was rejected by automatic approval
-  review as outside the migration authorization; it requires separate approval.
+- Initial promotion did not invoke supplier acquisition, model training or
+  warehouse publication. The separately authorized live cycle is recorded below.
 
 Deployed application source: `542c913d05e84d11dd85c8217abd0384c514e5cf`.
 Image: `sha256:0e912f2711fdd4af5400368436af81539115599360af6106aec62c7ad47005b8`.
@@ -103,3 +102,28 @@ generation `1796384771467992`.
 Private receipts and configuration preimages are retained under
 `/opt/airflow/migration-airflow3-20261204/` on the VM, with local validation
 evidence in `.build/airflow3/`. Credential-bearing preimages remain outside Git.
+
+## Authorized live cycle, 2026-12-04
+
+After explicit owner approval, one manual production cycle ran as
+`manual__airflow3_migration_20261204`, with `engineering_validation=true`
+to permit execution outside the evening service window. Source receipt,
+freshness, model policy and publication quality checks remained active.
+
+All nine tasks succeeded. The three suppliers were invoked, all source gates
+passed, and the final durable manifest reported success. Release
+`cb160d45da17d6bac9937d8ce36a9c1eaef688d02e7d9b02498bc45da771a72e`
+was published at `2026-12-04T15:38:20.912Z`; the active release marker matched.
+All **39 quality checks had zero violations**. The existing approved model
+was reused, without retraining. The deterministic publication job completed
+without error and reported 1,174,405,120 bytes billed.
+
+Metadata now contains 426 runs and 6,498 task instances, exactly one run and
+nine tasks above the migration baseline. Read-only warehouse reconciliation
+is retained in `live-reconciliation.json` under the private evidence paths above.
+
+A fresh encrypted post-cycle backup passed isolated recovery in **139.71
+seconds**, including scheduler health; restore resources were cleaned up.
+Receipt object: `runtime/20261204T154037Z_71b78471260f4a61a1a80313faa934a5.json`
+in the same backup bucket, generation `1796398837703188`. Services were stopped
+and the original unpaused DAG setting was restored offline before VM shutdown.
