@@ -1,9 +1,8 @@
 # Architecture and design decisions
 
-The [root README](../../README.md) contains the current rendered Mermaid flow.
-The [wide](cocoa-architecture.xml) and [tall](cocoa-architecture-tall.xml)
-editable diagram sources are preserved. The [Terraform graph](terraform-resource-graph.png)
-is the exact previously selected export.
+The [root README](../../README.md#architecture-and-tradeoffs) contains the
+current Mermaid flow and design tradeoffs. Superseded diagram exports were
+removed; earlier versions remain in Git history.
 
 ## Engineering boundaries
 
@@ -28,22 +27,19 @@ implementing statements. One canonical procedure retains the execution order.
 - Orchestrate source triggers, staging progress and SQL in Airflow. Authenticated
   Pub/Sub push invokes bounded Cloud Run staging consumers independently of the
   VM; Cloud Scheduler owns the orchestration VM operating window.
-- Keep source layout independent of installed filenames. /opt/beam and
-  /opt/airflow paths remain stable; old Beam copies remain disabled as recovery
-  material. Current daily streaming entrypoints refuse startup; production uses
-  the managed consumer, with Beam retained for historical backfills.
-- Represent existing infrastructure in Terraform state without taking ownership
-  of function source deployments, secret payloads or SQL-created objects.
+- Keep source layout independent of installed filenames. Daily staging uses
+  the managed consumer; Beam is retained for historical backfills. Disabled old
+  VM streaming copies are recovery material, not current deployment inputs.
+- Terraform owns infrastructure and verified function source selectors; secret
+  payloads and SQL-created application objects retain separate ownership.
 - Distinguish training/forecasting from evaluation. Current historical
   predictions and MAPE are not a chronological out-of-sample backtest.
 
-The older editable diagram includes conceptual dead-letter arrows and a more
-detailed task layout. The [retry/delivery receipt](../operations/retry-delivery.md)
-records the five now-verified forwarding routes; the preserved diagram export
-predates those policies. Current DAG source and captured runtime mappings are
-authoritative.
+The [retry/delivery receipt](../operations/retry-delivery.md) records the five
+verified dead-letter forwarding routes. Current DAG source and the
+[runtime layout](../operations/runtime-layout.md) describe supported execution.
 
 See [GCP ownership](../infrastructure/gcp-inventory.md),
 [feature definitions](../feature-engineering/README.md),
 [runtime mappings](../operations/runtime-layout.md), and the
-[engineering backlog](../operations/engineering-backlog.md).
+[maintenance and extension roadmap](../operations/roadmap.md).

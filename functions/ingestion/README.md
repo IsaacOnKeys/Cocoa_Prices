@@ -4,7 +4,7 @@ stage_analytics_data is a bounded HTTP handler hosted as a private Gen2 Cloud
 Run function. Authenticated Pub/Sub push delivers existing binary Avro messages;
 producer topics, units and original staging columns are preserved. Nullable
 provenance columns retain acquisition and receipt separately.
-Beam remains available for backfills and local compatibility checks.
+Beam remains available for historical backfills.
 
 A supplied observation revision hash must match the decoded source/date/business
 values. A mismatch is durably quarantined before staging. Missing legacy
@@ -37,10 +37,12 @@ they omit payloads, tokens, sink response bodies and arbitrary exception text.
 
 insertId is a stable best-effort deduplication hint derived from subscription
 and message ID. It is not an exactly-once guarantee. Ambiguous writes can be
-redelivered; durable message identity/idempotency is checklist items 8-9.
+redelivered; [delivery identities and logical deduplication](../../docs/operations/retry-delivery.md)
+handle repeated transport deliveries.
 See [quarantine and native validation](../../docs/operations/invalid-record-quarantine.md).
 Quarantined records do not establish required-feed completion; incomplete input
-withholds publication. DLQ operations/replay remain item 12. The cocoa producer
+withholds publication. [Dead-letter export and replay](../../docs/operations/dead-letter-recovery.md)
+retain original evidence and use replay ledgers. The cocoa producer
 preserves the publisher observation date. All feeds retain
 UTC producer acquisition, raw timestamp text and consumer receipt separately;
 unknown/invalid acquisition stays NULL with a status flag. See the

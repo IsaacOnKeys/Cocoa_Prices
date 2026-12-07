@@ -1,5 +1,11 @@
 # Production execution decision: checklist item 3
 
+Historical October 2026 decision record. Workload windows, dependency findings
+and acceptance gaps below describe that cutover. Current execution uses the
+[runtime layout](runtime-layout.md), [completion gates](required-feed-completion.md)
+and [safe historical backfill](safe-backfill-repair.md). The retired streaming
+examples and their dedicated route probe have been removed from the checkout.
+
 Status: implemented on codex/production-execution. The owner selected bounded
 Cloud Run daily consumers, retaining Beam for backfills. Isolated acceptance
 and the October 27 controlled production cycle passed; final operational

@@ -3,15 +3,19 @@
 Terraform defines the Google Cloud infrastructure for project
 `cocoa-prices-430315`, primarily in `europe-west3`.
 
-## Current status
+## Historical verification, October 29, 2026
 
 Verified on 2026-10-29: both roots returned no-change plans after deployment of
 [atomic publication](../operations/atomic-analytics-release.md). The earlier EIA migration's prior credential remains
 outside active state for rollback. Backends,
 workspace, provider versions and lockfiles are unchanged. Authentication used
 the existing gcloud session token only in the process environment. See the
-[current GCP ownership map](gcp-inventory.md) for all 122 state-tracked resources
+[dated GCP ownership snapshot](gcp-inventory.md) for the 122 resources tracked then
 and the [completion receipt](../operations/ingestion-completion.md).
+
+Later infrastructure and source-selector changes are defined in the
+[current Terraform roots](../../infra/terraform/README.md); this snapshot is
+not a current live resource count or a new drift check.
 
 The acquisition component passed its managed and full-cycle checks. Its source
 inventory exposed an eight-day NASA age, above the accepted seven-day limit;

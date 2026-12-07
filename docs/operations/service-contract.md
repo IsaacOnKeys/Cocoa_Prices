@@ -7,10 +7,12 @@ target over 100 operating days, an acquisition-loss limit of one operating
 day, and restoration by the next operating day's deadline. The owner also
 requires the entire release to be withheld when forecasting fails.
 
-This document defines the target behavior. The current runtime does not yet
-enforce these requirements; implementation, deployment and operational
-evidence belong to the subsequent checklist items. No achieved service level
-or externally guaranteed SLA is asserted.
+This document defines the target behavior. Implementation evidence is recorded
+in [feed completion](required-feed-completion.md),
+[atomic publication](atomic-analytics-release.md), [alerts](actionable-alerts.md)
+and [runtime recovery](runtime-backup-restore.md). The
+[handoff](operational-handoff.md) distinguishes those controls from measured
+service outcomes. No achieved service level or externally guaranteed SLA is asserted.
 
 ## Users, products and ownership
 

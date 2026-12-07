@@ -202,11 +202,12 @@ python -m pytest -q --basetemp=.build/pytest
 git diff --check
 ```
 
-These checks require no GCP credentials; tests block external sockets. Bash is
-needed for shell checks (`check_syntax.py --python-only` checks Python alone).
+These checks require no GCP credentials; tests block external sockets.
 Packaging creates five function roots/ZIPs in `.build/functions/`. Keep development,
 operations, evaluation, function, Airflow and Beam environments separate. Cloud
 deployment and recovery follow the linked runbooks.
+
+Possible next steps are tracked in the [roadmap](docs/operations/roadmap.md).
 
 Code uses [Apache License 2.0](LICENSE); third-party data retains its own terms
 and attribution. Full source archives and private operational receipts stay

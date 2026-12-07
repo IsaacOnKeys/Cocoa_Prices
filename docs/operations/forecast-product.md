@@ -15,8 +15,9 @@ Example: a release for **2026-10-30**, published at 19:15 Berlin with inputs
 frozen at 19:10, uses the October 30 feature row and predicts the price on
 **2026-12-09**. Its input includes only that release's frozen observations;
 unknown future weather, oil and cocoa observations are not inputs. Training
-continues to exclude rows with unknown 40-day labels. Whether its historical
-evaluation is chronological remains item 23, not a claimed capability here.
+continues to exclude rows with unknown 40-day labels. The subsequent
+[chronological evaluation](chronological-evaluation.md) records the simulation
+methods and their source-vintage limits; fitted historical scores remain distinct.
 
 `model_horizon_days=40` is measured from `forecast_origin_date`. For a late
 release, `days_from_issue_to_target` can be smaller; the system does not

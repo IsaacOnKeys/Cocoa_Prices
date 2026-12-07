@@ -1,5 +1,13 @@
 # GCP ownership and Terraform adoption
 
+Historical inventory snapshot, October 29, 2026. Resource counts, ownership
+descriptions and the JSON export below describe that revision. Later changes
+include [telemetry](../operations/operational-telemetry.md),
+[alerts](../operations/actionable-alerts.md), [backup infrastructure](../operations/runtime-backup-restore.md)
+and [security/source ownership](../operations/security-governance.md). Use
+[current Terraform definitions](../../infra/terraform/README.md) and the
+[runtime layout](../operations/runtime-layout.md) when planning a deployment.
+
 Verified 2026-10-29 after atomic release deployment. Main tracks 121
 application resource instances; bootstrap tracks one state bucket. Both roots
 returned exit 0 with live no-change plans. Three existing subscriptions use

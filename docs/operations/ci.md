@@ -7,8 +7,8 @@ Only requirements-dev.txt is installed; production environments remain separate.
 Each job performs:
 
 1. Ruff using the repository's existing E4/E7/E9/F rule scope.
-2. In-memory Python compilation and bash -n for the five shell helpers/installers.
-3. Preparation of all four complete function roots and deterministic ZIPs,
+2. In-memory Python compilation without importing application modules.
+3. Preparation of all five complete function roots and deterministic ZIPs,
    creating the ignored .build/ directory needed by the configured test path.
 4. Unit/contract and migration tests.
 5. git diff --check.
@@ -29,11 +29,12 @@ publication, or production pipeline execution.
 - The oil handler is executed with fake HTTP, Secret Manager and Pub/Sub
   boundaries and a canary key; successful requests retain their real argument
   contract without logging the key.
-- Consumer tests run real fastavro encoding/decoding and the actual row mapper
-  code. Beam IO and pipeline construction are fake; no runner or cloud clients
-  are started.
-- Shell helper tests use a temporary checkout, stub Python commands and stub
-  kill calls. They do not touch the local PID record or real streaming processes.
+- Consumer tests run real fastavro encoding/decoding through the supported
+  Cloud Run handler, with external storage/warehouse IO stubbed. Tests for the
+  retired Beam streaming implementation and its shell helpers were removed
+  with that implementation.
+- Native Functions Framework, Airflow and Beam checks run separately through
+  the [runtime component workflow](integration-testing.md).
 
 These checks establish local contracts, syntax and packaging. They do not
 establish deployed-source equality, cloud permissions, forecast accuracy, or
@@ -50,13 +51,7 @@ python -m pytest -q --basetemp=.build/pytest
 git diff --check
 ~~~
 
-Bash must be available for the complete syntax/helper checks. On Windows the
-checker uses Git for Windows Bash when installed. Python syntax alone can be
-checked with check_syntax.py --python-only.
-
-The workflow is active on master and review branches. The
-[verified post-merge run](https://github.com/IsaacOnKeys/Cocoa_Prices/actions/runs/40485377281)
-passed all checks, including 55 tests on each Python version, on 2026-10-27.
-An initial fresh-checkout failure was resolved by preparing function artifacts
-before tests so their configured temporary-directory parent exists. See the
-[release validation](release-validation-2026-10-27.md) for production verification.
+The retired shell installers/helpers were removed, so these checks no longer
+require Bash. The [October 27 release validation](release-validation-2026-10-27.md)
+retains historical CI and production evidence; current checks are defined by
+the linked workflow, not its earlier test counts or Python matrix.

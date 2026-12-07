@@ -78,8 +78,10 @@ and the date-selection hint and precise EIA label are saved. The controlled
 November 2 release has a durable success manifest and the VM is stopped.
 See the completion section in [BI evidence](bi-report.md). No further technical
 work is pending for those corrections; personal consumer approval is not inferred.
-The owner's final acceptance remains open under step 36. Existing Airflow 2 CV
-security exception and provisional model status remain explicit in their runbooks.
+The owner's final acceptance was not inferred by this November 2 handoff.
+The Airflow 2 exception recorded then was subsequently closed by the
+[December 4 migration](airflow3-migration.md). Provisional model status and
+ongoing reliability/cost measurements retain their own evidence boundaries.
 
 The bounded run-manifest lookup b98e9db2-874f-414c-9a76-6182c8df3f4d
 processed 500 bytes and billed 20 MiB. For October 27-November 1 it returned one

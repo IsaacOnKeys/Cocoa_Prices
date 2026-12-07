@@ -37,7 +37,7 @@ jobs:
       - name: Ruff
         run: python -m ruff check .
 
-      - name: Python and shell syntax
+      - name: Python syntax
         run: python scripts/development/check_syntax.py
 
       - name: Prepare self-contained function artifacts

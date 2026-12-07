@@ -49,11 +49,12 @@ Valid historical output publication is still subject to the controlled backfill
 and atomic-release work; these scripts are not a safe replacement for the daily
 release workflow.
 
-Retired `pipelines/streaming/*_stream.py` entrypoints and stream_start now refuse
-startup, matching the approved Cloud Run daily/Beam backfill architecture. Their
-historical decoding helpers raise on corruption instead of printing and dropping.
-The captured disabled VM Beam installation and prior release artifacts are
-preserved; no legacy unit is re-enabled or silently installed from changed source.
+At this release, retired Beam streaming entrypoints were changed to refuse
+startup and their decoders to raise on corruption. Those obsolete source files,
+helpers and unit captures were later removed from the checkout; they remain
+recoverable from Git revision `e49c025b5735143780ca56cb896f45ea562b6405`.
+The captured disabled VM Beam installation and prior release artifacts remain
+preserved; repository cleanup does not re-enable or modify that installation.
 Use [retained-input replay](daily-raw-inputs.md) through the supported consumer.
 
 Validation: all 451 Python 3.11 tests, Ruff, 61-file Python/five-script shell syntax

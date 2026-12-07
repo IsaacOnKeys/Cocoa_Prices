@@ -1,5 +1,12 @@
 # Production release validation: 2026-10-27
 
+Historical release evidence. The Beam streaming files and captured units in
+the mapping below are retired and were removed from the checkout; recover
+their final repository versions at Git revision
+`e49c025b5735143780ca56cb896f45ea562b6405`. Current daily delivery uses the
+[managed consumer](../../functions/ingestion/README.md); current orchestration
+is described in the [Airflow 3 migration](airflow3-migration.md).
+
 The reconciled consumers are deployed and one controlled production cycle
 passed. PR #3 was merged into master as
 `553adb015b95638b065f0a2b1f2e3918cf26001a`; all three merged consumer blobs

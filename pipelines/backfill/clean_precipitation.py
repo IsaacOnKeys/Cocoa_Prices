@@ -40,10 +40,6 @@ if RUNNER == "DirectRunner":
     REGION = os.getenv("REGION", "europe-west3")
     STAGING_LOCATION = os.getenv("STAGING_LOCATION", "gs://raw-historic-data/staging")
     TEMP_LOCATION = os.getenv("TEMP_LOCATION", "gs://raw-historic-data/temp")
-    WORKER_MACHINE_TYPE = os.getenv("WORKER_MACHINE_TYPE", "e2-standard-4")
-    NUM_WORKERS = int(os.getenv("NUM_WORKERS", 4))
-    MAX_NUM_WORKERS = int(os.getenv("MAX_NUM_WORKERS", NUM_WORKERS))
-    REQUIREMENTS_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "requirements.txt"))
     GCP_OPTIONS.project = PROJECT_ID
     GCP_OPTIONS.region = REGION
     GCP_OPTIONS.staging_location = STAGING_LOCATION

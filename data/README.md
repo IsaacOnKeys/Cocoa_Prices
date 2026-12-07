@@ -78,9 +78,10 @@ Expected SHA-256:
 `4adb1bab95f29b3fc3b64bac6cf5b11f0c14c4e7fa9ec6c7b61cf22de09af087`.
 
 Full archives remain in private cloud storage and ignored local directories.
-The [backfill scripts](../pipelines/backfill/README.md) load their declared
-historical inputs; existing production WRITE_TRUNCATE behavior still requires
-the separate safe-backfill/recovery work. Acquisition and archive validation
+The [backfill scripts](../pipelines/backfill/README.md) accept explicit inputs
+and isolated destinations. Production repair uses the
+[reviewed promotion workflow](../docs/operations/safe-backfill-repair.md);
+direct production WRITE_TRUNCATE is refused. Acquisition and archive validation
 do not execute those loaders.
 
 ## Small source-format samples

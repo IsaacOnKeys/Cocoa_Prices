@@ -227,18 +227,6 @@ def test_empty_source_window_is_explicit(oil_handler):
     oil_handler.publisher.publish.assert_not_called()
 
 
-def test_eia_wire_passes_existing_beam_decoder_and_row_mapping(oil_handler, monkeypatch):
-    from test_streaming_consumers import load_consumer
-
-    oil_handler.module.publish_eia_data()
-    binary = oil_handler.publisher.publish.call_args.args[1]
-    consumer = load_consumer(monkeypatch, "oil").module
-    decoded = list(consumer.DecodeAvro(ROOT / "schemas/oil_schema.avsc").process(binary))
-    mapped = list(consumer.ToBQRow().process(decoded[0]))[0]
-    assert (mapped["date"], mapped["oil_price"]) == ("2026-10-20", 115.22)
-    assert json.loads(mapped["raw_payload"])["series"] == "RBRTE"
-
-
 def test_expired_deadline_makes_no_request(oil_handler):
     with pytest.raises(RuntimeError, match="deadline exceeded"):
         oil_handler.module.fetch_observations(CANARY, date(2026, 10, 1), date(2026, 10, 27), deadline=0)

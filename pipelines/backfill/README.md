@@ -54,16 +54,11 @@ Actual earlier local/cloud graphs
 and offline worker installation are recorded in
 [revision-policy acceptance](../../docs/operations/deterministic-source-revisions.md).
 
-Their REQUIREMENTS_FILE references resolve to pipelines/requirements.txt
-from the script location. That existing variable remains unused by the actual
-PipelineOptions; this migration did not activate previously unused options.
 For a separately reviewed Dataflow submission, pass an explicit requirements
 file using the supported Beam CLI options. The scripts default --setup_file to
 the adjacent setup.py, staging the shared backfill_recovery module. An operator's
 explicit setup file is preserved and must include that module. See [Beam's worker
 dependency guidance](https://beam.apache.org/documentation/sdks/python-pipeline-dependencies/).
-Historical custom-image references
-in source comments document earlier usage, not an existing deployment pipeline.
 
 ## Backfill Docker recipe versus Airflow Docker
 
@@ -96,8 +91,8 @@ isolated BigQuery IO validation. Current scripts refuse bare invocations and
 production destinations. See [safe backfill and reviewed promotion](../../docs/operations/safe-backfill-repair.md)
 for the operator workflow and item 29 evidence.
 
-Airflow uses the separate captured
-[Docker Compose definition](../../airflow/docker-compose.yaml), based on
-the built cocoa-airflow:2.10.2-python3.11 image and postgres:13. Its live /opt/airflow paths are independent
-of this repository layout. No current cocoa-code-project Artifact Registry
-repository was found; gcf-artifacts is owned by Gen2 function builds.
+Airflow uses a separate [Docker Compose definition](../../airflow/docker-compose.yaml)
+with Airflow 3.4 and PostgreSQL 16. See the
+[migration and recovery evidence](../../docs/operations/airflow3-migration.md).
+Its installed `/opt/airflow` paths are independent of this repository layout;
+the backfill image is not an Airflow runtime or a Gen2 function build.
