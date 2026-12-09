@@ -19,7 +19,12 @@ SELECT p.release_id,p.accepted_business_date,p.original_publication_time,p.deliv
   m.recorded_at AS latest_run_recorded_at,JSON_QUERY(m.manifest,'$.task_states') AS latest_task_states,
   SAFE_CAST(JSON_VALUE(m.manifest,'$.run_started_at') AS TIMESTAMP) AS latest_run_started_at,
   TIMESTAMP_DIFF(m.recorded_at,SAFE_CAST(JSON_VALUE(m.manifest,'$.run_started_at') AS TIMESTAMP),SECOND) AS processing_duration_seconds,
-  m.business_date AS latest_run_business_date
+  m.business_date AS latest_run_business_date,
+  c.release_id AS latest_candidate_release_id,c.status AS latest_candidate_status,
+  c.quality_results AS latest_candidate_quality_results,c.last_error AS latest_candidate_error
 FROM `${project}.${studio}.product_delivery_status` p
 LEFT JOIN `${project}.${delivery}.release_runs` r ON r.release_id=p.release_id
-LEFT JOIN latest_run m ON TRUE WHERE p.product='core_analytics';
+LEFT JOIN latest_run m ON TRUE
+LEFT JOIN `${project}.${delivery}.release_runs` c
+  ON c.dag_run_id=m.dag_run_id AND c.business_date=m.business_date
+WHERE p.product='core_analytics';

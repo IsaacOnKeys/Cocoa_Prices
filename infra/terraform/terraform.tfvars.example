@@ -1,3 +1,10 @@
 # Copy this file to terraform.tfvars and replace the documentation-only address.
 # terraform.tfvars is ignored and must not be committed.
 operator_ipv4_cidr = "203.0.113.10/32"
+
+# Optional operator/billing inputs are declared in operational_alerts.tf.
+# Configure them privately when managing the existing alerts/budget; replacing
+# live tfvars with this example can otherwise propose removing those resources.
+# operator_email = "operator@example.com"
+# budget_billing_account = "000000-000000-000000"
+# budget_currency = "EUR"

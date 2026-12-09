@@ -43,6 +43,23 @@ source/VM state or change the clock. This is for operator diagnosis, not a
 scheduled delivery success. The Scheduler's normal target/body is restored
 after the native setup probe.
 
+## Quality-warning coverage
+
+The December 9 watchdog update emits `quality_warning` for stored SQL warning
+violations in either the accepted release or latest candidate, even when
+publication succeeded. `source_anomaly` covers source-aware volume, missingness,
+median shifts and prolonged constant measurements; `source_profile_unknown`
+identifies missing/ambiguous acquired-window evidence. Existing
+`publication_blocked` retains failed-candidate visibility independently of the
+accepted release. All use the existing operational log policies and channel.
+
+Inspect accepted/candidate quality in `operational_status`, profile rows in
+`source_quality_profiles`, and `quality_evidence` / `source_anomalies` in
+watchdog logs. Follow the [advisory policy](source-quality-monitoring.md); do not
+retrain or overwrite data automatically. Native fixtures verify warning/failure
+semantics; a probe suppresses alert emission. Earlier human receipt confirmation
+below remains dated evidence, not proof of receipt for each new warning code.
+
 ## Routing, severity and acknowledgement
 
 Two log-based policies route operational ERROR and WARNING events. They also

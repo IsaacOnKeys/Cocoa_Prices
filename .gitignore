@@ -1,6 +1,7 @@
 CLEAN/
 TEST/
 env/
+interview prep/
 scratch*git
 .env*
 *.log

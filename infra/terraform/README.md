@@ -1,101 +1,113 @@
 # Terraform
 
-This directory manages the existing Google Cloud infrastructure for project
-`cocoa-prices-430315`.
+Infrastructure for `cocoa-prices-430315`, primarily in `europe-west3`, is defined
+and managed here. Verified December 9, 2026: **135 managed resources in the main
+root and one state bucket in bootstrap**. Both full live plans matched deployed
+managed infrastructure. All five serving function archives matched the current
+repository source bytes.
 
-## Structure
+## Roots and prerequisites
 
-- The current directory is the main infrastructure root. Its remote state is
-  stored at prefix `terraform/main`.
-- [`bootstrap/`](bootstrap/) manages the private, versioned GCS state bucket.
-  Its remote state is stored at prefix `terraform/bootstrap` in that bucket.
-- `terraform.tfvars` contains the current operator firewall CIDR and is ignored.
-  [`terraform.tfvars.example`](terraform.tfvars.example) is safe to commit.
+- This directory uses the private GCS backend prefix `terraform/main`.
+- [`bootstrap/`](bootstrap/) manages the versioned state bucket and uses prefix
+  `terraform/bootstrap` in that bucket.
+- Terraform `>= 1.10, < 2.0`; verification used 1.15.8 with Google provider 7.44.0.
+- Authenticate the Google CLI and Application Default Credentials to the intended
+  project. Retain the existing private `terraform.tfvars`: it holds the operator
+  firewall CIDR, notification recipient and billing configuration. The
+  [example](terraform.tfvars.example) contains no live private values.
 
-## Prerequisites
-
-- Terraform `>= 1.10, < 2.0`
-- Google Cloud CLI authenticated to `cocoa-prices-430315`
-- Google Application Default Credentials (ADC)
-
-From Git Bash:
+From Git Bash, with Terraform installed:
 
 ```bash
 gcloud auth application-default login
 gcloud config set project cocoa-prices-430315
-terraform version
-```
-
-For the portable Windows binary in the local development environment, start at
-the repository root and add it to the current Git Bash session:
-
-```bash
-export PATH="$PWD/.tools/terraform:$PATH"
-terraform version
-```
-
-The `.tools/` directory is local and ignored; a normal system installation is
-preferred on a fresh workstation.
-
-## Normal workflow
-
-Run from `infra/terraform/`:
-
-```bash
-terraform fmt
+cd infra/terraform
+terraform init
 terraform validate
-terraform plan
-terraform apply
+terraform plan -out=reviewed.tfplan
+terraform apply reviewed.tfplan
 ```
 
-Only apply a saved or freshly reviewed plan. If a plan proposes an unexpected
-replacement or deletion, stop and reconcile configuration first.
+Review the saved plan before applying it. Keep plans private; they can contain
+sensitive values. Do not overwrite an existing operator's tfvars with the example.
+On a fresh workstation, supply the operator/billing values before planning against
+existing state. The local ignored `.tools/terraform/` binary is optional, not a
+repository dependency.
 
-Run the backend check separately from `infra/terraform/bootstrap/`:
+Check the backend root separately:
 
 ```bash
-terraform fmt
+cd bootstrap
+terraform init
 terraform validate
 terraform plan
 ```
 
-The 2026-10-28 review verified both roots with no-change plans.
-Current state tracks 92 application resources plus the bootstrap bucket.
-The bounded consumer, dedicated identities and authenticated subscription
-handoff are managed here. Earlier EIA resources were applied/adopted and
-obsolete resources retired; the previous credential remains outside active state.
-See the
-[GCP ownership map](../../docs/infrastructure/gcp-inventory.md) for the verified
-scope and application/runtime ownership boundaries.
+## Managed scope
 
-## Ownership boundaries
+Terraform owns datasets and application IAM, VM/firewall infrastructure, five
+Gen2 functions and their exact source selectors, Pub/Sub routes and delivery
+policies, three Scheduler jobs, storage/retention, secret containers/access,
+monitoring/notifications, the project budget and BigQuery query quotas.
+The [current inventory](../../docs/infrastructure/terraform-inventory.json)
+lists all 136 managed addresses and counts by resource type.
 
-Terraform owns application infrastructure and additive application IAM grants.
-The consumer build source is explicitly pinned with its runtime. Terraform
-does not own secret payloads, BigQuery data or SQL-created objects, producer
-source deployments, Airflow runtime configuration, VM filesystem contents,
-Google-managed service resources, human IAM, or transient jobs and builds.
+| Area | Definition |
+| --- | --- |
+| Three source producers and verified ZIP generations | [functions.tf](functions.tf) |
+| Bounded authenticated staging consumer | [ingestion.tf](ingestion.tf) |
+| Independent watchdog, warning/error policies, operator channel and budget | [operational_alerts.tf](operational_alerts.tf) |
+| Operations dashboard and source-quality log visibility | [delivery_monitoring.tf](delivery_monitoring.tf) |
+| Pub/Sub dead letters, recovery export and transport policy | [delivery.tf](delivery.tf), [pubsub.tf](pubsub.tf) |
+| VM, access controls and start/stop schedules | [compute.tf](compute.tf), [scheduler.tf](scheduler.tf), [security.tf](security.tf) |
+| Encrypted-runtime-backup storage and retention | [runtime_backups.tf](runtime_backups.tf) |
+| BigQuery dataset shells/access and query quotas | [bigquery.tf](bigquery.tf), [finops.tf](finops.tf) |
 
-Gen2 Cloud Functions own their generated Eventarc subscriptions, Eventarc
-triggers, Cloud Run services, staging buckets, and Artifact Registry repository.
-Terraform manages the functions themselves, explicit Airflow invoker grants
-and service-scoped invocation for the EIA Eventarc and Pub/Sub push identities
-on generated Cloud Run services.
+The `cloud_functions` output includes all five functions: three producers,
+`stage_analytics_data` and `check_analytics_delivery`.
 
-The Airflow VM's metadata is intentionally ignored because it includes
-externally managed SSH entries and runtime bootstrap settings. Destructive
-resources use `prevent_destroy` as a safety guard.
+## Application and service ownership
 
-See the [infrastructure reference](../../docs/infrastructure/terraform.md) for the
-complete inventory, ownership boundaries, and verification results.
+Terraform selects immutable, checksum-named source ZIPs and exact GCS generations
+for **all five functions**. The deployment workflow uploads those archives,
+updates the matching selector, reviews/applies the plan and verifies the serving
+archive members. No function-source ignore remains. The files are application
+artifacts, not Terraform-managed bucket objects. Keep the prior generations for
+rollback. Google may refresh managed source-copy generations; verify member bytes
+against the reviewed artifact rather than assuming a clean plan proves source
+identity. See [application deployment](../../docs/operations/application-deployment.md).
 
-## Consumer build source
+SQL migrations/routines/views, warehouse data and models, catalog descriptions,
+Airflow DAGs/images/systemd configuration and VM filesystem contents are deployed
+or restored separately. Secret values, backup contents, source archives and
+Looker Studio configuration also remain outside Terraform. Gen2 owns generated
+Cloud Run services, Eventarc triggers and service-managed build/storage resources;
+Terraform owns explicit invocation grants and imported transport policies.
 
-The daily consumer's build source is a checksum-named immutable archive with an
-explicit generation in ingestion.tf. It is managed with the runtime; update its
-pointer when promoting new consumer code. A runtime rebuild can resubmit an old
-configured source even when source ignore_changes suppresses a planned diff.
-The [Python 3.11 migration](../../docs/operations/python311-runtime.md) caught and
-corrected this through serving-byte verification. Producer source ignores remain;
-reconcile their actual source before changing any producer build configuration.
-A no-change plan does not establish equality with the intended application source.
+Three intentional ignore boundaries preserve external ownership:
+
+- Dataset `access`: default/human access; application grants are additive.
+- VM `metadata`: live SSH/bootstrap settings. The creation-time seed only enables
+  OS Config/SSH; it does not install Airflow. Installed runtime setup is separate.
+- Imported Eventarc subscription `push_config` and `labels`: generated routing.
+
+A no-change plan does not validate these ignored settings or the separately
+installed application. See the [ownership map](../../docs/infrastructure/gcp-inventory.md)
+and [technical reference](../../docs/infrastructure/terraform.md).
+
+## Reconstruction boundary
+
+This configuration manages the existing deployment; it is not a one-command
+fresh-project bootstrap. Backend storage, default network, core APIs/service
+agents, retained function sources/repository, secrets and operator access are
+prerequisites. Three selected API services are managed with disable-on-destroy
+off; general project API enablement remains separate. Imported Eventarc transport
+names are specific to this deployment and need reconciliation after replacement.
+
+Rebuilding a working system also requires application deployment and restoration
+of data/models/runtime state from retained artifacts. The [runtime restore](../../docs/operations/runtime-backup-restore.md)
+is tested; complete environment reconstruction has not been demonstrated. No
+resources were rebuilt for this alignment. Commit configuration and lockfiles
+before using the Git-pinned application release builder; keep state, plans,
+private tfvars and secret values outside Git.

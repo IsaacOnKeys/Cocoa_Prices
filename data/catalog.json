@@ -1,0 +1,2642 @@
+{
+  "version": 1,
+  "project": "cocoa-prices-430315",
+  "owner": "Isaac",
+  "scope": "Declared top-level column lineage for 26 core assets. Inputs are value dependencies; row-selection/control dependencies also depend on the linked definition. JSON internals and every ancillary/model object are outside this scope. Cycles through baseline/active markers represent prior release versions, not same-run circular data flow.",
+  "roots": {
+    "control:release": "Release identity, cutoff, code and UTC lifecycle state from Airflow and the atomic release procedure.",
+    "control:operator": "Explicit operator approval/cancellation and reviewed-model selection.",
+    "control:clock": "Query-time Berlin calendar, UTC clock and constant policy/product classifications.",
+    "source:ICCO": "ICCO source response/held historical archives: dated EUR/metric tonne observations.",
+    "source:EIA": "EIA RBRTE source response/held archives: dated USD/barrel observations.",
+    "source:NASA": "NASA POWER source response/held archives: date, precipitation mm/day and dimensionless root-zone wetness.",
+    "transport:PubSub": "Producer Avro record with acquisition/revision IDs and producer timestamp; Pub/Sub subscription/message envelope plus consumer receive clock. Implementations are versioned in definitions.",
+    "model:reviewed": "Versioned BigQuery ML model selected by analytics_delivery.model_policy and frozen in release_runs.model_id; daily runs do not train."
+  },
+  "definitions": {
+    "airflow/dags/cocoa_daily.py": "ef3172c24c4d85dffe50afd111fe7d1b186f873e89541d7ba19e022b2466df30",
+    "functions/cocoa/main.py": "74bfe31dcb72cce3ce6fcd79f26e07f77bb0c2cc7f03109a3ad81236112513de",
+    "functions/ingestion/main.py": "8ce1f37643f6dbebf4a2eb09d17b3c799b0647c166ff4746a5b82af689aeca5c",
+    "functions/oil/main.py": "3863f0475092aa6f54fe1d5c6b4f4034640505cf748c49c2e57200ff0f686c14",
+    "functions/weather/main.py": "979813e0376024433052148f01e01734bc7503381d57f1e310b8e712f36295fd",
+    "sql/01_curated_data/bounded_join.sql": "a62c925cec14d5f9987c0e300e9eb3fb054c0d9697279dbaaed50a865211bdb6",
+    "sql/01_curated_data/freeze_historical_repairs.sql": "8c41e1c81ea4e94c99809101865bffed00de729db266e9ee07800a077ac4cab1",
+    "sql/01_curated_data/select_revisions.sql": "68c8997b5ef03eb2d4a79d1fb0d2ed377996996d3d2d305ba201bbbe0a742bed",
+    "sql/migrations/029_historical_repairs.sql": "5c29d5eda59a2bb482cb3729e0306cc3b759eb1fdb545246a8c10d6958709f47",
+    "sql/procedures/run_analytics_release.sql": "fa576a6c3568f4764d13388917743c70afca66632a6b657ca807e63c400d28bb",
+    "sql/procedures/select_reviewed_model.sql": "e14b44f23ba6bae82a5038182b7e62946113787c01fa2ada5a457f8a4f4cc640",
+    "sql/quality/input_checks.sql": "ba4313c0214b6747b8a41f9220843f2f75a39b2983803ef3828fe991ebc65476",
+    "sql/quality/output_checks.sql": "9b3fbbdd91f3450c0d92be8012403ce222e0b1620a040b210dd05d88ed2a1853",
+    "sql/serving/imputation.sql": "a29e34a018e7f7c0555ef1a8c45275c00ead22fa39ed2d92bf3cb2408d05a9a9",
+    "sql/serving/operational_status.sql": "d19caeeede47d17ff9ab1e19b92728e12d9f28c619e4d391df49f967dd0ff738",
+    "sql/serving/product_delivery_status.sql": "4c315a1a0c25b6af83034260ef95f7549b2dd0e208b33a7c368f91022713c993",
+    "sql/serving/source_quality_profiles.sql": "0093d90ca1b6a73934fdc301bd693914a8a680f6e05a3056a146c4913a621992"
+  },
+  "assets": {
+    "stream_staging.cocoa_prices": {
+      "description": "Append-only source delivery attempts; acquisition/observation IDs identify business records, delivery IDs identify transport. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: functions/ingestion/main.py. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): acquisition_id, observation_id.",
+      "definition": "functions/ingestion/main.py",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "source:ICCO"
+          ]
+        },
+        "cocoa_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "ICCO cocoa price in EUR per metric tonne; null denotes missing.",
+          "inputs": [
+            "source:ICCO"
+          ]
+        },
+        "ingestion_time": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Normalized producer acquisition time retained under its legacy name.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "raw_payload": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original publisher/producer payload retained for inspection; not independently verified truth.",
+          "inputs": [
+            "source:ICCO"
+          ]
+        },
+        "producer_acquired_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Time producer acquired the source response, normalized to UTC.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "producer_timestamp_raw": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original producer acquisition timestamp text; weather date-only values are identified explicitly.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "consumer_received_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC time the staging consumer received the delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "source_published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Publisher release time if supplied; null means unknown, not acquisition time.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "timestamp_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Provenance/precision classification of normalized timestamps; legacy uncertainty is retained.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "delivery_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "SHA-256 of subscription and Pub/Sub message ID; identifies a delivery, not a business revision.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "pubsub_message_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Pub/Sub-assigned message ID for this transport delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "acquisition_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Stable identity of the source acquisition shared by its observation inventory.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "observation_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-derived identity of the dated source business revision; distinct from redelivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "acquisition_id",
+        "observation_id"
+      ],
+      "grain": "Append-only delivery attempts; logical observation identity can have physical redeliveries.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "stream_staging.oil_prices": {
+      "description": "Append-only source delivery attempts; acquisition/observation IDs identify business records, delivery IDs identify transport. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: functions/ingestion/main.py. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): acquisition_id, observation_id.",
+      "definition": "functions/ingestion/main.py",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "source:EIA"
+          ]
+        },
+        "oil_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "EIA Europe Brent spot price in USD per barrel; no EUR conversion.",
+          "inputs": [
+            "source:EIA"
+          ]
+        },
+        "ingestion_time": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Normalized producer acquisition time retained under its legacy name.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "raw_payload": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original publisher/producer payload retained for inspection; not independently verified truth.",
+          "inputs": [
+            "source:EIA"
+          ]
+        },
+        "producer_acquired_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Time producer acquired the source response, normalized to UTC.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "producer_timestamp_raw": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original producer acquisition timestamp text; weather date-only values are identified explicitly.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "consumer_received_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC time the staging consumer received the delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "source_published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Publisher release time if supplied; null means unknown, not acquisition time.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "timestamp_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Provenance/precision classification of normalized timestamps; legacy uncertainty is retained.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "delivery_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "SHA-256 of subscription and Pub/Sub message ID; identifies a delivery, not a business revision.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "pubsub_message_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Pub/Sub-assigned message ID for this transport delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "acquisition_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Stable identity of the source acquisition shared by its observation inventory.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "observation_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-derived identity of the dated source business revision; distinct from redelivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "acquisition_id",
+        "observation_id"
+      ],
+      "grain": "Append-only delivery attempts; logical observation identity can have physical redeliveries.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "stream_staging.precipitation_moisture": {
+      "description": "Append-only source delivery attempts; acquisition/observation IDs identify business records, delivery IDs identify transport. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: functions/ingestion/main.py. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): acquisition_id, observation_id.",
+      "definition": "functions/ingestion/main.py",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "source:NASA"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing.",
+          "inputs": [
+            "source:NASA"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing.",
+          "inputs": [
+            "source:NASA"
+          ]
+        },
+        "ingestion_time": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Normalized producer acquisition time retained under its legacy name.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "raw_payload": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original publisher/producer payload retained for inspection; not independently verified truth.",
+          "inputs": [
+            "source:NASA"
+          ]
+        },
+        "producer_acquired_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Time producer acquired the source response, normalized to UTC.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "producer_timestamp_raw": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Original producer acquisition timestamp text; weather date-only values are identified explicitly.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "consumer_received_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC time the staging consumer received the delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "source_published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Publisher release time if supplied; null means unknown, not acquisition time.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "timestamp_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Provenance/precision classification of normalized timestamps; legacy uncertainty is retained.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "delivery_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "SHA-256 of subscription and Pub/Sub message ID; identifies a delivery, not a business revision.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "pubsub_message_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Pub/Sub-assigned message ID for this transport delivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "acquisition_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Stable identity of the source acquisition shared by its observation inventory.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        },
+        "observation_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-derived identity of the dated source business revision; distinct from redelivery.",
+          "inputs": [
+            "transport:PubSub"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "acquisition_id",
+        "observation_id"
+      ],
+      "grain": "Append-only delivery attempts; logical observation identity can have physical redeliveries.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.cocoa": {
+      "description": "Current atomically published cocoa product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): Date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "Date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "ICCO observation date.",
+          "inputs": [
+            "analytics_delivery.cocoa.Date"
+          ]
+        },
+        "Euro_Price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "ICCO cocoa price in EUR per metric tonne; a known baseline value survives a missing revision.",
+          "inputs": [
+            "analytics_delivery.cocoa.Euro_Price"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "Date"
+      ],
+      "grain": "Current accepted product; one row per Date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.brent_prices": {
+      "description": "Current atomically published brent_prices product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.brent_prices.date"
+          ]
+        },
+        "brent_price_eu": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "EIA Europe Brent spot price in USD per barrel; eu denotes Europe, not EUR.",
+          "inputs": [
+            "analytics_delivery.brent_prices.brent_price_eu"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "date"
+      ],
+      "grain": "Current accepted product; one row per date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.precipitation": {
+      "description": "Current atomically published precipitation product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.precipitation.date"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing.",
+          "inputs": [
+            "analytics_delivery.precipitation.precipitation"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing.",
+          "inputs": [
+            "analytics_delivery.precipitation.soil_moisture"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "date"
+      ],
+      "grain": "Current accepted product; one row per date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.joined_daily_cocoa_oil_weather": {
+      "description": "Current atomically published joined_daily_cocoa_oil_weather product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "cocoa_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "ICCO cocoa price in EUR per metric tonne; null denotes missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price"
+          ]
+        },
+        "oil_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "EIA Europe Brent spot price in USD per barrel; no EUR conversion. Bounded forward carry: 14 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "date"
+      ],
+      "grain": "Current accepted product; one row per date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.forecast_40d": {
+      "description": "Current atomically published forecast_40d product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): forecast_date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "forecast_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Target date 40 calendar days after feature origin.",
+          "inputs": [
+            "analytics_delivery.forecast_40d.forecast_date"
+          ]
+        },
+        "forecast_cocoa_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Reviewed-model point prediction of cocoa price at +40 calendar days, EUR/metric tonne; not a 40-row forecast curve.",
+          "inputs": [
+            "analytics_delivery.forecast_40d.forecast_cocoa_price"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "forecast_date"
+      ],
+      "grain": "Current accepted product; one row per forecast_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related.pred_hist_40d": {
+      "description": "Current atomically published pred_hist_40d product; one row per observation/calendar/target date. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): prediction_date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "prediction_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Historical feature origin date used for fitted-model rescoring.",
+          "inputs": [
+            "analytics_delivery.pred_hist_40d.prediction_date"
+          ]
+        },
+        "forecast_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Target date 40 calendar days after feature origin.",
+          "inputs": [
+            "analytics_delivery.pred_hist_40d.forecast_date"
+          ]
+        },
+        "yhat_40": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Fitted-model cocoa prediction for origin +40 calendar days, EUR/metric tonne; not an original issued forecast.",
+          "inputs": [
+            "analytics_delivery.pred_hist_40d.yhat_40"
+          ]
+        },
+        "actual": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Joined cocoa price on the target date, EUR/metric tonne; null for an unobserved future target.",
+          "inputs": [
+            "analytics_delivery.pred_hist_40d.actual"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "prediction_date"
+      ],
+      "grain": "Current accepted product; one row per prediction_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.cocoa": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, Date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "Date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "ICCO observation date.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        },
+        "Euro_Price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "ICCO cocoa price in EUR per metric tonne; a known baseline value survives a missing revision.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "Date"
+      ],
+      "grain": "One logical record per release_id, business_date, Date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.brent_prices": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        },
+        "brent_price_eu": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "EIA Europe Brent spot price in USD per barrel; eu denotes Europe, not EUR.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "date"
+      ],
+      "grain": "One logical record per release_id, business_date, date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.precipitation": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.soil_moisture",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "date"
+      ],
+      "grain": "One logical record per release_id, business_date, date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.joined_daily_cocoa_oil_weather": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.cocoa.Date",
+            "analytics_delivery.brent_prices.date",
+            "analytics_delivery.precipitation.date",
+            "control:release"
+          ]
+        },
+        "cocoa_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "ICCO cocoa price in EUR per metric tonne; null denotes missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.cocoa.Euro_Price"
+          ]
+        },
+        "oil_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "EIA Europe Brent spot price in USD per barrel; no EUR conversion. Bounded forward carry: 14 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.brent_prices.brent_price_eu"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.precipitation.precipitation"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing. Bounded forward carry: 7 calendar days; older values become null.",
+          "inputs": [
+            "analytics_delivery.precipitation.soil_moisture"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "date"
+      ],
+      "grain": "One logical record per release_id, business_date, date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.forecast_40d": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, forecast_date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "forecast_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Target date 40 calendar days after feature origin.",
+          "inputs": [
+            "analytics_delivery.features.date"
+          ]
+        },
+        "forecast_cocoa_price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Reviewed-model point prediction of cocoa price at +40 calendar days, EUR/metric tonne; not a 40-row forecast curve.",
+          "inputs": [
+            "model:reviewed",
+            "analytics_delivery.release_runs.model_id",
+            "analytics_delivery.features.date",
+            "analytics_delivery.features.y",
+            "analytics_delivery.features.y_lag1",
+            "analytics_delivery.features.y_lag7",
+            "analytics_delivery.features.y_lag28",
+            "analytics_delivery.features.oil_ma7",
+            "analytics_delivery.features.precip_ma7",
+            "analytics_delivery.features.soil_ma7",
+            "analytics_delivery.features.dow",
+            "analytics_delivery.features.mon"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "forecast_date"
+      ],
+      "grain": "One logical record per release_id, business_date, forecast_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.pred_hist_40d": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, prediction_date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "prediction_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Historical feature origin date used for fitted-model rescoring.",
+          "inputs": [
+            "analytics_delivery.features.date"
+          ]
+        },
+        "forecast_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Target date 40 calendar days after feature origin.",
+          "inputs": [
+            "analytics_delivery.features.date"
+          ]
+        },
+        "yhat_40": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Fitted-model cocoa prediction for origin +40 calendar days, EUR/metric tonne; not an original issued forecast.",
+          "inputs": [
+            "model:reviewed",
+            "analytics_delivery.release_runs.model_id",
+            "analytics_delivery.features.date",
+            "analytics_delivery.features.y",
+            "analytics_delivery.features.y_lag1",
+            "analytics_delivery.features.y_lag7",
+            "analytics_delivery.features.y_lag28",
+            "analytics_delivery.features.oil_ma7",
+            "analytics_delivery.features.precip_ma7",
+            "analytics_delivery.features.soil_ma7",
+            "analytics_delivery.features.dow",
+            "analytics_delivery.features.mon"
+          ]
+        },
+        "actual": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Joined cocoa price on the target date, EUR/metric tonne; null for an unobserved future target.",
+          "inputs": [
+            "analytics_delivery.features.y",
+            "analytics_delivery.features.date"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "prediction_date"
+      ],
+      "grain": "One logical record per release_id, business_date, prediction_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.release_runs": {
+      "description": "One registry row per content-addressed logical release. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "dag_run_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Airflow orchestration run ID; logical run-date text need not equal business_date.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "run_started_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Recorded UTC start of orchestration, not source observation time.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "input_cutoff": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Frozen UTC cutoff; later staging arrivals cannot enter this logical release.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "base_release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Accepted release identity whose source baseline was frozen for this candidate.",
+          "inputs": [
+            "analytics_delivery.active_release.release_id"
+          ]
+        },
+        "code_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Pinned application/routine identity used by the logical release.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "source_receipts": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Accepted per-feed immutable archive generation/hash, inventory, window and acquisition evidence as JSON.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "source_receipts_sha256": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "SHA-256 of the canonical source receipt JSON used for release identity.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "baseline_fingerprints": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Row counts and deterministic fingerprints of the six serving tables frozen at candidate creation.",
+          "inputs": [
+            "cocoa_related.cocoa.Date",
+            "cocoa_related.cocoa.Euro_Price",
+            "cocoa_related.brent_prices.date",
+            "cocoa_related.brent_prices.brent_price_eu",
+            "cocoa_related.precipitation.date",
+            "cocoa_related.precipitation.precipitation",
+            "cocoa_related.precipitation.soil_moisture",
+            "cocoa_related.joined_daily_cocoa_oil_weather.date",
+            "cocoa_related.joined_daily_cocoa_oil_weather.cocoa_price",
+            "cocoa_related.joined_daily_cocoa_oil_weather.oil_price",
+            "cocoa_related.joined_daily_cocoa_oil_weather.precipitation",
+            "cocoa_related.joined_daily_cocoa_oil_weather.soil_moisture",
+            "cocoa_related.forecast_40d.forecast_date",
+            "cocoa_related.forecast_40d.forecast_cocoa_price",
+            "cocoa_related.pred_hist_40d.prediction_date",
+            "cocoa_related.pred_hist_40d.forecast_date",
+            "cocoa_related.pred_hist_40d.yhat_40",
+            "cocoa_related.pred_hist_40d.actual"
+          ]
+        },
+        "status": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Logical release lifecycle: frozen, validated, published or failed; active marker determines the accepted version.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "model_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Reviewed versioned BigQuery ML model selected and frozen for the release.",
+          "inputs": [
+            "analytics_delivery.model_policy.model_id"
+          ]
+        },
+        "quality_results": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "SQL quality evidence, named check violations, source/revision/imputation policies and artifact fingerprints; missing evidence is unknown.",
+          "inputs": [
+            "control:release",
+            "analytics_delivery.frozen_inputs.release_id",
+            "analytics_delivery.frozen_inputs.business_date",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture",
+            "analytics_delivery.frozen_inputs.acquisition_id",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "analytics_delivery.frozen_inputs.producer_acquired_at",
+            "analytics_delivery.frozen_inputs.consumer_received_at",
+            "analytics_delivery.frozen_inputs.source_published_at",
+            "analytics_delivery.frozen_inputs.timestamp_status",
+            "analytics_delivery.frozen_inputs.historical_repair_id",
+            "analytics_delivery.features.release_id",
+            "analytics_delivery.features.business_date",
+            "analytics_delivery.features.date",
+            "analytics_delivery.features.y",
+            "analytics_delivery.features.y_lag1",
+            "analytics_delivery.features.y_lag7",
+            "analytics_delivery.features.y_lag28",
+            "analytics_delivery.features.oil_ma7",
+            "analytics_delivery.features.precip_ma7",
+            "analytics_delivery.features.soil_ma7",
+            "analytics_delivery.features.dow",
+            "analytics_delivery.features.mon",
+            "analytics_delivery.features.target_40",
+            "analytics_delivery.cocoa.release_id",
+            "analytics_delivery.cocoa.business_date",
+            "analytics_delivery.cocoa.Date",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.release_id",
+            "analytics_delivery.brent_prices.business_date",
+            "analytics_delivery.brent_prices.date",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.release_id",
+            "analytics_delivery.precipitation.business_date",
+            "analytics_delivery.precipitation.date",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.release_id",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.business_date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.forecast_40d.release_id",
+            "analytics_delivery.forecast_40d.business_date",
+            "analytics_delivery.forecast_40d.forecast_date",
+            "analytics_delivery.forecast_40d.forecast_cocoa_price",
+            "analytics_delivery.pred_hist_40d.release_id",
+            "analytics_delivery.pred_hist_40d.business_date",
+            "analytics_delivery.pred_hist_40d.prediction_date",
+            "analytics_delivery.pred_hist_40d.forecast_date",
+            "analytics_delivery.pred_hist_40d.yhat_40",
+            "analytics_delivery.pred_hist_40d.actual"
+          ]
+        },
+        "created_at": {
+          "type": "TIMESTAMP",
+          "mode": "REQUIRED",
+          "description": "UTC registry/profile candidate creation time.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "validated_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC time isolated artifacts passed the publication checks.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC publication/activation time; rollback activation differs from original release publication.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "last_error": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Most recent recorded candidate failure message; null does not establish a successful release.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "model_card": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Frozen reviewed-model provenance and performance qualification as JSON.",
+          "inputs": [
+            "analytics_delivery.model_policy.model_card"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date"
+      ],
+      "grain": "One logical record per release_id, business_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.run_manifests": {
+      "description": "One durable summary snapshot per Airflow summary attempt; includes failed runs. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: airflow/dags/cocoa_daily.py. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): manifest_id, business_date.",
+      "definition": "airflow/dags/cocoa_daily.py",
+      "columns": {
+        "manifest_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-derived durable summary-attempt identity; multiple attempts may describe one run.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release",
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "dag_run_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Airflow orchestration run ID; logical run-date text need not equal business_date.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "outcome": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Recorded summary outcome: success or failed; inspect task states and engineering scope.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "recorded_at": {
+          "type": "TIMESTAMP",
+          "mode": "REQUIRED",
+          "description": "UTC time this durable manifest snapshot was recorded.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "manifest": {
+          "type": "JSON",
+          "mode": "REQUIRED",
+          "description": "Versioned run evidence JSON: source receipts, release/job/task identities, task states, timing and engineering scope.",
+          "inputs": [
+            "control:release",
+            "analytics_delivery.release_runs.release_id"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "manifest_id",
+        "business_date"
+      ],
+      "grain": "One logical record per manifest_id, business_date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.frozen_inputs": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, kind, feed, date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "kind": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Frozen input origin: baseline or stage. Approved historical repairs are recorded with their repair ID.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "feed": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Logical source feed: cocoa, oil or weather.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.date",
+            "stream_staging.oil_prices.date",
+            "stream_staging.precipitation_moisture.date",
+            "analytics_delivery.historical_repairs.plan_json",
+            "cocoa_related.cocoa.Date",
+            "cocoa_related.brent_prices.date",
+            "cocoa_related.precipitation.date"
+          ]
+        },
+        "price": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Feed-specific price: cocoa EUR/metric tonne or oil USD/barrel; null for weather.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.cocoa_price",
+            "stream_staging.oil_prices.oil_price",
+            "analytics_delivery.historical_repairs.plan_json",
+            "cocoa_related.cocoa.Euro_Price",
+            "cocoa_related.brent_prices.brent_price_eu"
+          ]
+        },
+        "precipitation": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER daily precipitation in mm/day; source -999 sentinel is missing.",
+          "inputs": [
+            "control:release",
+            "stream_staging.precipitation_moisture.precipitation",
+            "analytics_delivery.historical_repairs.plan_json",
+            "cocoa_related.precipitation.precipitation"
+          ]
+        },
+        "soil_moisture": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "NASA POWER root-zone wetness, dimensionless; source -999 sentinel is missing.",
+          "inputs": [
+            "control:release",
+            "stream_staging.precipitation_moisture.soil_moisture",
+            "analytics_delivery.historical_repairs.plan_json",
+            "cocoa_related.precipitation.soil_moisture"
+          ]
+        },
+        "acquisition_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Stable identity of the source acquisition shared by its observation inventory.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.acquisition_id",
+            "stream_staging.oil_prices.acquisition_id",
+            "stream_staging.precipitation_moisture.acquisition_id"
+          ]
+        },
+        "observation_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-derived identity of the dated source business revision; distinct from redelivery.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.observation_id",
+            "stream_staging.oil_prices.observation_id",
+            "stream_staging.precipitation_moisture.observation_id"
+          ]
+        },
+        "producer_acquired_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Time producer acquired the source response, normalized to UTC.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.producer_acquired_at",
+            "stream_staging.oil_prices.producer_acquired_at",
+            "stream_staging.precipitation_moisture.producer_acquired_at"
+          ]
+        },
+        "consumer_received_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC time the staging consumer received the delivery.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.consumer_received_at",
+            "stream_staging.oil_prices.consumer_received_at",
+            "stream_staging.precipitation_moisture.consumer_received_at"
+          ]
+        },
+        "source_published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Publisher release time if supplied; null means unknown, not acquisition time.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.source_published_at",
+            "stream_staging.oil_prices.source_published_at",
+            "stream_staging.precipitation_moisture.source_published_at"
+          ]
+        },
+        "timestamp_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Provenance/precision classification of normalized timestamps; legacy uncertainty is retained.",
+          "inputs": [
+            "control:release",
+            "stream_staging.cocoa_prices.timestamp_status",
+            "stream_staging.oil_prices.timestamp_status",
+            "stream_staging.precipitation_moisture.timestamp_status"
+          ]
+        },
+        "historical_repair_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-addressed approved historical repair plan that supplied this frozen row; null otherwise.",
+          "inputs": [
+            "analytics_delivery.historical_repairs.repair_id"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "kind",
+        "feed",
+        "date"
+      ],
+      "grain": "One logical record per release_id, business_date, kind, feed, date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.active_release": {
+      "description": "Singleton accepted-release pointer, moved atomically with all six serving tables. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): singleton.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "singleton": {
+          "type": "INTEGER",
+          "mode": "REQUIRED",
+          "description": "Must equal 1; single accepted marker or reviewed model-policy row.",
+          "inputs": [
+            "control:clock"
+          ]
+        },
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "analytics_delivery.release_runs.business_date"
+          ]
+        },
+        "published_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC publication/activation time; rollback activation differs from original release publication.",
+          "inputs": [
+            "analytics_delivery.release_runs.published_at"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "singleton"
+      ],
+      "grain": "One logical record per singleton.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.features": {
+      "description": "One row per release business date and logical record, retained by release identity. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/run_analytics_release.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, date.",
+      "definition": "sql/procedures/run_analytics_release.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "REQUIRED",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "control:release"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "y": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Bounded joined cocoa price, EUR/metric tonne, at feature origin date.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "y_lag1": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Cocoa y one calendar row/day before the feature origin; null when history is unavailable.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "y_lag7": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Cocoa y seven calendar rows/days before the feature origin.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "y_lag28": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Cocoa y 28 calendar rows/days before the feature origin.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "oil_ma7": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Mean of available joined oil prices over the current and previous six calendar rows, USD/barrel.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "precip_ma7": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Mean available precipitation over the current and previous six calendar rows, mm/day.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "soil_ma7": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Mean available root-zone wetness over the current and previous six calendar rows, dimensionless.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "dow": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "BigQuery DAYOFWEEK of feature date encoded as text (1 Sunday through 7 Saturday).",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "mon": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Month number of feature date encoded as text (1 through 12).",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        },
+        "target_40": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Training/evaluation label: joined cocoa y at origin +40 calendar days; not a prediction input.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "date"
+      ],
+      "grain": "One logical record per release_id, business_date, date.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.model_policy": {
+      "description": "Singleton operator-reviewed model selection. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/procedures/select_reviewed_model.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): singleton.",
+      "definition": "sql/procedures/select_reviewed_model.sql",
+      "columns": {
+        "singleton": {
+          "type": "INTEGER",
+          "mode": "REQUIRED",
+          "description": "Must equal 1; single accepted marker or reviewed model-policy row.",
+          "inputs": [
+            "control:operator",
+            "model:reviewed"
+          ]
+        },
+        "model_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Reviewed versioned BigQuery ML model selected and frozen for the release.",
+          "inputs": [
+            "control:operator",
+            "model:reviewed"
+          ]
+        },
+        "review_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Identity of the approved model review selecting this policy.",
+          "inputs": [
+            "control:operator",
+            "model:reviewed"
+          ]
+        },
+        "model_card": {
+          "type": "JSON",
+          "mode": "REQUIRED",
+          "description": "Frozen reviewed-model provenance and performance qualification as JSON.",
+          "inputs": [
+            "control:operator",
+            "model:reviewed"
+          ]
+        },
+        "updated_at": {
+          "type": "TIMESTAMP",
+          "mode": "REQUIRED",
+          "description": "UTC time the reviewed-model policy was changed.",
+          "inputs": [
+            "control:operator",
+            "model:reviewed"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "singleton"
+      ],
+      "grain": "One logical record per singleton.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "analytics_delivery.historical_repairs": {
+      "description": "One immutable approved/cancelled/applied repair plan per content hash. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/migrations/029_historical_repairs.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): repair_id.",
+      "definition": "sql/migrations/029_historical_repairs.sql",
+      "columns": {
+        "repair_id": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Lower-case SHA-256 of the canonical immutable repair plan JSON.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "plan_json": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Canonical reviewed historical repair plan text with held source generations/hashes and exact proposed rows.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "status": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Repair lifecycle: approved, applied or cancelled; approval does not directly write serving tables.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "reason": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Operator justification for the historical repair.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "approved_at": {
+          "type": "TIMESTAMP",
+          "mode": "REQUIRED",
+          "description": "UTC time the operator approved this immutable repair plan.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "approved_by": {
+          "type": "STRING",
+          "mode": "REQUIRED",
+          "description": "Identity recorded for the approving operator.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "applied_release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Release that atomically applied the approved historical repair.",
+          "inputs": [
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "cancelled_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC cancellation time, if cancelled before application.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "cancelled_by": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Identity recorded for cancellation.",
+          "inputs": [
+            "control:operator"
+          ]
+        },
+        "cancellation_reason": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Recorded justification for cancelling a repair.",
+          "inputs": [
+            "control:operator"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "repair_id"
+      ],
+      "grain": "One logical record per repair_id.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related_studio.ls_series_quality": {
+      "description": "One active calendar date and measurement with source age, missingness and bounded carry evidence. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/serving/imputation.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, date, measurement.",
+      "definition": "sql/serving/imputation.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "analytics_delivery.active_release.release_id"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "analytics_delivery.active_release.business_date"
+          ]
+        },
+        "date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Publisher observation date; calendar date for joined/features rows.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "measurement": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "One of cocoa_price, oil_price, precipitation or soil_moisture; units follow the source contract.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "policy_version": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Imputation policy frozen in the active release; legacy_unknown remains explicit.",
+          "inputs": [
+            "analytics_delivery.release_runs.quality_results"
+          ]
+        },
+        "published_value": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Accepted bounded-calendar value in measurement-specific units; may be carried within the age limit.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "original_value_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Most recent dated non-null resolved source value underlying this calendar value.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "age_days": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Calendar days from original_value_date to the displayed calendar date.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "carry_limit_days": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Maximum carry age: cocoa 7, oil 14, precipitation 7, wetness 7 calendar days.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "is_latest": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "Whether the row is the active release business-date endpoint.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "latest_measurement_age_days": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "For the endpoint only, days from original source date to query date in Berlin.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "latest_measurement_overdue": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "For the endpoint only, missing original value or query-time age beyond its carry limit.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "is_imputed": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "Published non-null value was carried from an earlier source date.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "source_row_present": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "A resolved source row exists for this exact date/measurement.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "source_missing": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "Latest acquired revision is missing, or a present resolved source row has a null value.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "quality_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Observed/carried/expired/missing/unavailable/inconsistent classification from original value, age and published value.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "usable_value": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Published value only when within its carry age and equal to the original source value; null otherwise.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "latest_revision_missing": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "Whether the accepted current acquisition explicitly reported null on this date; null when not acquired.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "preserved_prior_value": {
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "A null current revision retained a known baseline source value.",
+          "inputs": [
+            "analytics_delivery.joined_daily_cocoa_oil_weather.date",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.cocoa_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.oil_price",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.precipitation",
+            "analytics_delivery.joined_daily_cocoa_oil_weather.soil_moisture",
+            "analytics_delivery.cocoa.Euro_Price",
+            "analytics_delivery.brent_prices.brent_price_eu",
+            "analytics_delivery.precipitation.precipitation",
+            "analytics_delivery.precipitation.soil_moisture",
+            "analytics_delivery.frozen_inputs.observation_id",
+            "control:clock"
+          ]
+        },
+        "latest_observation_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Accepted current-acquisition business revision ID for this date/measurement, if acquired.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.observation_id"
+          ]
+        },
+        "latest_acquisition_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Accepted current acquisition ID for this date/measurement, if acquired.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.acquisition_id"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "date",
+        "measurement"
+      ],
+      "grain": "One logical record per release_id, business_date, date, measurement.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related_studio.product_delivery_status": {
+      "description": "One shared atomic delivery status per product, evaluated at query time. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/serving/product_delivery_status.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): product.",
+      "definition": "sql/serving/product_delivery_status.sql",
+      "columns": {
+        "product": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Delivery product: core_analytics, forecasts or bi_serving; all share one atomic release.",
+          "inputs": [
+            "control:clock"
+          ]
+        },
+        "checked_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC query evaluation time, not an ingestion or publication timestamp.",
+          "inputs": [
+            "control:clock"
+          ]
+        },
+        "expected_business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Most recent weekday whose 20:00 Berlin deadline has passed; weekends roll back, holidays are not exempt.",
+          "inputs": [
+            "control:clock"
+          ]
+        },
+        "release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "accepted_business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Business date of the currently accepted release; can be older than the expected date.",
+          "inputs": [
+            "analytics_delivery.release_runs.business_date"
+          ]
+        },
+        "original_publication_time": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Original release registry publication time; recovery/rollback does not reset it.",
+          "inputs": [
+            "analytics_delivery.release_runs.published_at"
+          ]
+        },
+        "activated_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Time active marker was moved to the selected release, including rollback activation.",
+          "inputs": [
+            "analytics_delivery.active_release.published_at"
+          ]
+        },
+        "input_cutoff": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Frozen UTC cutoff; later staging arrivals cannot enter this logical release.",
+          "inputs": [
+            "analytics_delivery.release_runs.input_cutoff"
+          ]
+        },
+        "model_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Reviewed versioned BigQuery ML model selected and frozen for the release.",
+          "inputs": [
+            "analytics_delivery.release_runs.model_id"
+          ]
+        },
+        "delivery_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Current, missed_update or unavailable according to accepted registry state and weekday deadline.",
+          "inputs": [
+            "analytics_delivery.active_release.release_id",
+            "analytics_delivery.release_runs.status",
+            "analytics_delivery.release_runs.business_date",
+            "control:clock"
+          ]
+        },
+        "status_message": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Human-readable interpretation of delivery_status; values remain tied to original accepted dates.",
+          "inputs": [
+            "analytics_delivery.active_release.release_id",
+            "analytics_delivery.release_runs.status",
+            "analytics_delivery.release_runs.business_date",
+            "control:clock"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "product"
+      ],
+      "grain": "One logical record per product.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related_studio.operational_status": {
+      "description": "One active release context and latest non-engineering run/candidate; accepted quality never certifies a failed candidate. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/serving/operational_status.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id.",
+      "definition": "sql/serving/operational_status.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.release_id"
+          ]
+        },
+        "accepted_business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Business date of the currently accepted release; can be older than the expected date.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.accepted_business_date"
+          ]
+        },
+        "original_publication_time": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Original release registry publication time; recovery/rollback does not reset it.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.original_publication_time"
+          ]
+        },
+        "delivery_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Current, missed_update or unavailable according to accepted registry state and weekday deadline.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.delivery_status"
+          ]
+        },
+        "status_message": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Human-readable interpretation of delivery_status; values remain tied to original accepted dates.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.status_message"
+          ]
+        },
+        "input_cutoff": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "Frozen UTC cutoff; later staging arrivals cannot enter this logical release.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.input_cutoff"
+          ]
+        },
+        "model_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Reviewed versioned BigQuery ML model selected and frozen for the release.",
+          "inputs": [
+            "cocoa_related_studio.product_delivery_status.model_id"
+          ]
+        },
+        "quality_results": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "SQL quality evidence, named check violations, source/revision/imputation policies and artifact fingerprints; missing evidence is unknown.",
+          "inputs": [
+            "analytics_delivery.release_runs.quality_results"
+          ]
+        },
+        "cocoa_age_at_release": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Accepted cocoa receipt source-age evidence at release time, as JSON.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "oil_age_at_release": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Accepted oil receipt source-age evidence at release time, as JSON.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "weather_age_at_release": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Accepted weather receipt source-age evidence at release time, as JSON.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "cocoa_observations": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Observation count in the accepted cocoa acquisition inventory, not total warehouse volume.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "oil_observations": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Observation count in the accepted oil acquisition inventory, not total warehouse volume.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "weather_observations": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Observation count in the accepted weather acquisition inventory, not total warehouse volume.",
+          "inputs": [
+            "analytics_delivery.release_runs.source_receipts"
+          ]
+        },
+        "latest_manifest_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Most recently recorded non-engineering manifest within seven business-calendar days.",
+          "inputs": [
+            "analytics_delivery.run_manifests.manifest_id"
+          ]
+        },
+        "latest_run_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Airflow run ID of the latest non-engineering manifest.",
+          "inputs": [
+            "analytics_delivery.run_manifests.dag_run_id"
+          ]
+        },
+        "latest_run_outcome": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Latest non-engineering manifest outcome, independent of the accepted release.",
+          "inputs": [
+            "analytics_delivery.run_manifests.outcome"
+          ]
+        },
+        "latest_run_recorded_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC record time of the latest non-engineering manifest.",
+          "inputs": [
+            "analytics_delivery.run_manifests.recorded_at"
+          ]
+        },
+        "latest_task_states": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Task-state JSON from the latest non-engineering manifest, including pre-publication failures.",
+          "inputs": [
+            "analytics_delivery.run_manifests.manifest"
+          ]
+        },
+        "latest_run_started_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC orchestration start from the latest manifest, when known.",
+          "inputs": [
+            "analytics_delivery.run_manifests.manifest"
+          ]
+        },
+        "processing_duration_seconds": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Seconds between recorded manifest start and summary record; not supplier age or query elapsed time.",
+          "inputs": [
+            "analytics_delivery.run_manifests.manifest"
+          ]
+        },
+        "latest_run_business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Business date of the latest non-engineering manifest, even when publication failed.",
+          "inputs": [
+            "analytics_delivery.run_manifests.business_date"
+          ]
+        },
+        "latest_candidate_release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Registry candidate associated with the latest run; null for a failure before candidate creation.",
+          "inputs": [
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "latest_candidate_status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Lifecycle state of the latest run candidate, separate from the active release.",
+          "inputs": [
+            "analytics_delivery.release_runs.status"
+          ]
+        },
+        "latest_candidate_quality_results": {
+          "type": "JSON",
+          "mode": "NULLABLE",
+          "description": "Quality JSON for the latest candidate; null means no SQL evidence, including pre-gate failure.",
+          "inputs": [
+            "analytics_delivery.release_runs.quality_results"
+          ]
+        },
+        "latest_candidate_error": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Recorded latest-candidate error, independent of accepted release health.",
+          "inputs": [
+            "analytics_delivery.release_runs.last_error"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id"
+      ],
+      "grain": "One logical record per release_id.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    },
+    "cocoa_related_studio.source_quality_profiles": {
+      "description": "One frozen acquired-window profile per release and measurement, restricted to 28 calendar days and non-engineering manifested runs. Owner: Isaac (repository operator). Refresh: weekday daily acquisition/release; control tables change on lifecycle events, views evaluate on read. Definition: sql/serving/source_quality_profiles.sql. Source and column lineage: data/catalog.json; units and limitations: docs/data-catalog.md. Logical key (application contract, not an enforced database key): release_id, business_date, measurement.",
+      "definition": "sql/serving/source_quality_profiles.sql",
+      "columns": {
+        "release_id": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Content-addressed logical release identity; join with business_date for retained partitions.",
+          "inputs": [
+            "analytics_delivery.release_runs.release_id"
+          ]
+        },
+        "business_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Release business date in the Europe/Berlin operating calendar.",
+          "inputs": [
+            "analytics_delivery.release_runs.business_date"
+          ]
+        },
+        "status": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "Lifecycle state; interpret in the owning table contract, not as an unconditional quality pass.",
+          "inputs": [
+            "analytics_delivery.release_runs.status"
+          ]
+        },
+        "created_at": {
+          "type": "TIMESTAMP",
+          "mode": "NULLABLE",
+          "description": "UTC registry/profile candidate creation time.",
+          "inputs": [
+            "analytics_delivery.release_runs.created_at"
+          ]
+        },
+        "measurement": {
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "One of cocoa_price, oil_price, precipitation or soil_moisture; units follow the source contract.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "observation_count": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Number of frozen stage observations in the acquired source window; no imputed/baseline rows.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "missing_count": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Frozen stage measurements with null values or weather -999 sentinel in the acquired window.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "distinct_dates": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Distinct acquired source observation dates in the profile.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "first_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Earliest acquired observation date in the profile.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "last_date": {
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "Latest acquired observation date in the profile.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "recent_dates": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Distinct acquired dates from business_date minus 14 days through the acquired window end.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "recent_nonnull_dates": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Distinct recent acquired dates with a non-null measurement; denominator for flatline warnings.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "recent_distinct_values": {
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "Distinct non-null recent measurements; prolonged constant values can be advisory flatlines.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "q1": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Approximate 25th percentile of finite acquired non-null measurements, in source units.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "median_value": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Approximate median of finite acquired non-null measurements, in source units.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        },
+        "q3": {
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "Approximate 75th percentile of finite acquired non-null measurements, in source units.",
+          "inputs": [
+            "analytics_delivery.frozen_inputs.date",
+            "analytics_delivery.frozen_inputs.feed",
+            "analytics_delivery.frozen_inputs.kind",
+            "analytics_delivery.frozen_inputs.price",
+            "analytics_delivery.frozen_inputs.precipitation",
+            "analytics_delivery.frozen_inputs.soil_moisture"
+          ]
+        }
+      },
+      "owner": "Isaac",
+      "logical_key": [
+        "release_id",
+        "business_date",
+        "measurement"
+      ],
+      "grain": "One logical record per release_id, business_date, measurement.",
+      "refresh": "Weekday release/event updates; views evaluate on read."
+    }
+  },
+  "definition_hash_format": "sha256_lf"
+}

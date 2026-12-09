@@ -1,138 +1,91 @@
 # Terraform infrastructure
 
-Terraform defines the Google Cloud infrastructure for project
-`cocoa-prices-430315`, primarily in `europe-west3`.
+Verified **December 9, 2026** against the deployed project
+`cocoa-prices-430315`. Terraform manages **135 main-root resources plus one
+bootstrap state bucket**. Full live plans checked the entire managed graph;
+resource changes were zero. The [current machine-readable inventory](terraform-inventory.json)
+lists addresses and type counts without state values, credentials or notification
+recipients. The [Terraform entry point](../../infra/terraform/README.md) contains
+commands and source-promotion instructions.
 
-## Historical verification, October 29, 2026
+## Current managed inventory
 
-Verified on 2026-10-29: both roots returned no-change plans after deployment of
-[atomic publication](../operations/atomic-analytics-release.md). The earlier EIA migration's prior credential remains
-outside active state for rollback. Backends,
-workspace, provider versions and lockfiles are unchanged. Authentication used
-the existing gcloud session token only in the process environment. See the
-[dated GCP ownership snapshot](gcp-inventory.md) for the 122 resources tracked then
-and the [completion receipt](../operations/ingestion-completion.md).
-
-Later infrastructure and source-selector changes are defined in the
-[current Terraform roots](../../infra/terraform/README.md); this snapshot is
-not a current live resource count or a new drift check.
-
-The acquisition component passed its managed and full-cycle checks. Its source
-inventory exposed an eight-day NASA age, above the accepted seven-day limit;
-the October 29 candidate was withheld, October 28 serving outputs/model restored,
-and the DAG was held pending enforcement. The required-feed gate now rejects that
-breach before SQL; all three gates directly precede SQL. The DAG is unpaused and
-the maintenance VM restored to stopped outside its scheduled window. Serving
-outputs remain October 28.
-
-The raw bucket now has versioning and lifecycle rules limited to
-`daily-inputs/v1/` and `quarantine/v1/`: live inputs become eligible after 400 days, and noncurrent
-versions also require 30 days since becoming noncurrent. Historical and operation
-prefixes keep their prior lifecycle behavior. The temporary bucket is unchanged.
-The consumer has create/read grants conditional on the quarantine prefix; no
-overwrite/delete, bucket-list, project query-job or secret-access grant is added.
-
-The `cocoa-prices-430315-terraform-state` bucket provides the GCS backend. It
-uses uniform bucket-level access, public-access prevention, versioning, 30-day
-soft delete, and `prevent_destroy`. Main and bootstrap state use separate
-prefixes.
-
-## Managed inventory
-
-| Resource group | Count | Terraform ownership |
+| Resource group | Main-root instances | Scope |
 | --- | ---: | --- |
-| Remote-state bucket | 1 | Separate bootstrap root |
-| Custom service accounts | 5 | API fetcher, Airflow, VM scheduler, analytics runtime and push identities |
-| Service-account IAM members | 1 | Pub/Sub token minting scoped to the push identity |
-| Compute Engine instances | 1 | `airflow-vm` in `europe-west3-c` |
-| Custom firewall rules | 8 | Airflow UI, SSH, and IAP rules |
-| Application Cloud Storage buckets | 3 | `cocoa-prices-temp-for-bq`, `raw-historic-data`, `cocoa-prices-430315-dead-letters` |
-| Bucket IAM members | 8 | Additive application grants, including native dead-letter export roles |
-| BigQuery datasets | 5 | `cocoa_related`, `cocoa_related_studio`, `models`, `stream_staging`, `analytics_delivery` |
-| BigQuery dataset IAM members | 5 | Additive Airflow and staging-consumer writer grants |
-| Pub/Sub schemas | 3 | Cocoa, oil, and weather Avro schemas |
-| Pub/Sub topics | 11 | Data, dead-letter, trigger and isolated validation topics |
-| Pub/Sub subscriptions | 11 | Three daily authenticated push, two imported source transports, five native Avro dead-letter exports and one retained validation subscription |
-| Pub/Sub topic IAM members | 5 | Resource-scoped service-agent dead-letter publisher grants |
-| Pub/Sub subscription IAM members | 5 | Resource-scoped service-agent forwarding subscriber grants |
-| Gen2 Cloud Functions | 4 | Three publishers and the bounded staging consumer |
-| Cloud Run IAM members | 5 | Airflow, EIA Eventarc and Pub/Sub push invoker grants |
-| Cloud Scheduler jobs | 2 | Daily Airflow VM start and stop jobs |
-| Secret Manager containers | 2 | Secret metadata only; no versions or payloads |
-| Secret-level IAM members | 2 | Additive Airflow Fernet and EIA producer accessor grants |
-| Project-level IAM members | 32 | Application service accounts only |
-| Monitoring alert policies | 2 | Dead-letter forwarding and stalled recovery export; console incidents |
-| Monitoring dashboards | 1 | Forwarding and regional recovery backlog/age |
+| Compute instance / firewall rules | 1 / 9 | Bounded Airflow VM, IAP/operator access and public-admin deny guard |
+| Gen2 functions / Cloud Run invocation grants | 5 / 6 | Three producers, staging consumer and independent watchdog |
+| Scheduler jobs | 3 | Weekday VM start, daily hard stop and authenticated watchdog |
+| BigQuery datasets / dataset IAM grants | 5 / 7 | Curated, BI, models, staging and retained delivery datasets |
+| Application storage buckets / bucket IAM grants | 4 / 14 | Raw inputs, temporary files, dead-letter exports and runtime backups |
+| Pub/Sub schemas / topics / subscriptions | 3 / 11 / 11 | Source/trigger routes, dead letters, exports and retained validation route |
+| Pub/Sub topic / subscription IAM grants | 10 / 5 | Source publishing and scoped forwarding |
+| Service accounts / service-account IAM grants | 7 / 1 | Application identities and scoped token minting |
+| Project IAM grants / custom role / audit configuration | 15 / 1 / 1 | Additive application permissions, read-only watchdog role and secret-read audit policy |
+| Secret containers / secret IAM grants | 2 / 2 | Fernet and EIA API key references/access; payloads are external |
+| Alert policies / dashboard / notification channel | 4 / 1 / 1 | Critical/warning events, dead-letter alerts and operations visibility |
+| Budget / query quota preferences / managed APIs | 1 / 2 / 3 | EUR 10 budget, project/user query limits, billing/budget/quota APIs |
+| **Main total** | **135** | Existing project resources managed through the main state |
+| State bucket, separate bootstrap root | **1** | Private versioned GCS backend with 30-day soft delete |
 
-## Ownership boundaries
+The state bucket uses separate `terraform/main` and `terraform/bootstrap`
+prefixes. Application resources use additive IAM and applicable
+`prevent_destroy` guards. Function source promotion is owned by Terraform's
+checksum/generation selectors; a separate upload step supplies the immutable ZIPs.
+All five native serving archives matched repository members during this review.
 
-| Resource or configuration | Ownership decision |
+## Current runtime and policy
+
+- Airflow 3.4/PostgreSQL 16 runs on the e2-medium VM. Installed Compose images,
+  DAGs, systemd helpers and encrypted metadata are application/runtime artifacts.
+- Start is weekdays at 18:30 Berlin; DAG at 19:00, publication deadline at 20:00,
+  encrypted backup at 20:10 and VM hard stop daily at 20:30. Terraform owns VM
+  start/stop and watchdog schedules; Airflow and installed units own the others.
+- The watchdog operates independently with zero minimum instances and bounded
+  resources. Its latest deployed source and the dashboard expose SQL warnings,
+  latest-candidate failures and source-profile advisory/partial/unknown states.
+- BigQuery query preferences are 64 GiB/project/day and 5 GiB/user/day. Budget
+  notifications do not enforce a monetary ceiling.
+- The service-managed `gcf-artifacts` repository was verified
+  `SCANNING_DISABLED`. This exclusion is a separate build preflight, not a
+  Terraform-owned setting. See [FinOps](../operations/finops.md).
+
+## Ownership and reconstruction
+
+| Component | Owner / reconstruction input |
 | --- | --- |
-| Default VPC, auto-mode subnets, and default firewall rules | Referenced through data sources rather than managed directly |
-| Human Owner, OS Login, Compute Viewer, and IAP IAM | Operator access is separate from application IAM |
-| Google service agents and service-agent IAM | Maintained by Google services |
-| Enabled Google APIs | Kept outside the current module to prevent accidental service disablement |
-| Container Analysis Pub/Sub topics | Maintained by the Google service |
-| Eventarc triggers and transport subscriptions | Gen2 owns triggers and authenticated push routing/labels. Terraform imports the two existing subscriptions for retry/dead-letter policies; reconcile names after trigger replacement. |
-| Underlying Cloud Run services | Owned by Gen2 Cloud Functions; only explicit IAM is managed |
-| `gcf-artifacts` repository and GCF source/upload buckets | Owned by Cloud Functions |
-| Dataflow staging buckets | Service runtime and staging infrastructure |
-| Dataflow jobs, Cloud Build jobs, images, and bucket objects | Transient application/runtime artifacts |
-| BigQuery tables, views, procedures, models, and their data | Owned by Beam and SQL application workflows |
-| Secret versions and values | Sensitive runtime data must not enter Terraform state |
-| Function source archive generations | All four active functions explicitly pin verified source artifacts. Source changes require deliberate promotion and serving-byte checks; ignoring source cannot prevent stale artifacts during build changes. See [bounded source requests](../operations/bounded-source-requests.md) and [the 3.11 migration](../operations/python311-runtime.md). |
-| VM metadata and filesystem contents | Externally managed SSH, bootstrap, and runtime configuration |
-| Default project groups and human BigQuery access | Separate from additive application IAM |
+| VM, function configuration, routes, IAM, dataset shells, retention and monitoring | Terraform main root and reviewed source selectors |
+| Private state bucket | Terraform bootstrap root; initial backend setup is a separate prerequisite |
+| Function ZIPs, container images and held source objects | Application artifact upload/retention; Terraform references existing source generations |
+| Airflow installation, VM services, filesystem and metadata database | Application deployment and encrypted runtime backup/restore |
+| Warehouse tables, SQL routines/views, data and reviewed models | Versioned application SQL and retained warehouse/raw/model artifacts |
+| Catalog descriptions and declared column lineage | `data/catalog.json`, reviewed definitions and metadata curation tool |
+| Secret values/versions, human IAM and operator/billing values | Secure external configuration; not committed source or public inventory |
+| Default VPC, core APIs, service agents and Google-managed build resources | Existing-project/service prerequisites; selected billing/quota APIs alone are managed here |
+| Generated Eventarc routing | Gen2 service ownership; imported subscription names must be reconciled after replacement |
+| Looker Studio report | Separate report configuration and access |
 
-The batch scripts reference an Artifact Registry repository named
-`cocoa-code-project`. It is not currently deployed, so it is not part of the
-Terraform resource graph.
+Ignored fields are dataset `access`, VM `metadata`, and imported Eventarc
+subscription `push_config`/`labels`. A plan checks the managed graph, not those
+external settings or application contents. The VM's creation-time SSH/OS Config
+seed only configures SSH/OS Config. Complete fresh-project reconstruction remains
+unverified.
 
-## Safety controls
-
-- Remote state is private, versioned, and protected with soft delete.
-- Application IAM uses additive member resources instead of authoritative
-  project policies.
-- High-value resources use `prevent_destroy`.
-- Cloud Function source changes remain in the application deployment workflow.
-- Secret payloads are never represented in Terraform.
-- Pub/Sub schema text normalizes Windows CRLF endings to the LF representation
-  used by the service.
-- Provider-generated attribution labels are disabled so labels stay explicit.
+See [application deployment](../operations/application-deployment.md),
+[runtime restore](../operations/runtime-backup-restore.md),
+[current ownership map](gcp-inventory.md) and
+[quality/catalog coverage](../operations/data-quality-audit.md).
 
 ## Verification
 
-Verified on 2026-10-29 with:
+Terraform 1.15.8 / Google provider 7.44.0; both roots validated and full plans
+checked current resources. The function inventory output was corrected from
+three to all five functions through a state-output-only update; no cloud-resource
+replacement, application redeploy, pipeline invocation or reconstruction was
+needed. The legacy VM metadata seed's Windows-style interpreter path was
+corrected for future creation; live metadata remains ignored and unchanged.
 
-- Terraform 1.15.8
-- Google provider 7.44.0, recorded in both dependency lock files
-- `terraform fmt -check`
-- `terraform validate`
-- Main and bootstrap `terraform plan`
-
-Both plans returned zero changes.
-
-## Operational notes
-
-- Authenticate a workstation with
-  `gcloud auth application-default login` before running Terraform.
-- The eight Airflow firewall rules can be consolidated in a separate reviewed
-  infrastructure change if the access model is simplified.
-- API ownership can be added later if the project establishes a deliberate
-  allowlist and destruction safeguards.
-- If `cocoa-code-project` is created for Dataflow images, define its repository
-  in Terraform before publishing images to it.
-
-## Infrastructure workflow
-
-From `infra/terraform/`:
-
-```bash
-terraform fmt
-terraform validate
-terraform plan
-terraform apply
-```
-
-Commit configuration and `.terraform.lock.hcl`; never commit state, plan files,
-private `.tfvars`, credentials, or secret values.
+Private plan and serving-byte receipts are under
+`.build/terraform-alignment-20261209/`. Only the sanitized inventory is public.
+The [older inventory export](gcp-resource-inventory.json) is retained as dated
+October 30 evidence; its 122 resources and older runtime statements are not the
+current inventory.

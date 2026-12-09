@@ -1,5 +1,15 @@
 # One operational dashboard
 
+See the [quality and trust audit](data-quality-audit.md) for all 15 topics.
+The operational view separates accepted `quality_results` from
+`latest_candidate_quality_results`, candidate status/error and latest run/task
+states. The independent watchdog routes stored SQL warnings and acquired-window
+anomalies through the existing warning policy. Its completion logs include
+healthy, partial, insufficient-history and unknown evidence; the dashboard shows
+these alongside run outcomes. Source profiles remain directly queryable in
+`cocoa_related_studio.source_quality_profiles`. See the
+[advisory thresholds and response](source-quality-monitoring.md).
+
 Checklist item 25 uses the existing [Cocoa analytics operations dashboard](https://console.cloud.google.com/monitoring/dashboards/builder/b5f39305-22ae-44ea-983e-ffb23c40de73?project=cocoa-prices-430315).
 Its Terraform identity and existing dead-letter charts are preserved.
 

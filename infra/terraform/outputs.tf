@@ -13,7 +13,10 @@ output "bigquery_datasets" {
 
 output "cloud_functions" {
   description = "Terraform-managed Gen2 Cloud Function names."
-  value       = sort([for function in google_cloudfunctions2_function.functions : function.name])
+  value = sort(concat(
+    [for function in google_cloudfunctions2_function.functions : function.name],
+    [google_cloudfunctions2_function.ingestion.name, google_cloudfunctions2_function.watchdog.name],
+  ))
 }
 
 output "pubsub_topics" {

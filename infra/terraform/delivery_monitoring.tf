@@ -87,13 +87,13 @@ resource "google_monitoring_dashboard" "dead_letter_recovery" {
         title = "Delivery, source age, coverage and run diagnosis"
         text = {
           format  = "MARKDOWN"
-          content = "Latest structured run entries below show task outcomes, source ages/counts, duration and manifest IDs. Failed runs retain the previous accepted release. For authoritative current delivery/quality status, open [BigQuery](https://console.cloud.google.com/bigquery?project=${var.project_id}) and run `SELECT * FROM ${var.project_id}.cocoa_related_studio.operational_status`. No data in a chart is not proof of health; VM metrics are expected only during scheduled uptime. See docs/operations/operational-telemetry.md."
+          content = "Run and watchdog entries show task outcomes, SQL warnings and acquired-window anomalies, including partial/unknown evidence. Failed candidates retain the previous accepted release. In [BigQuery](https://console.cloud.google.com/bigquery?project=${var.project_id}), query `${var.project_id}.cocoa_related_studio.operational_status` for accepted/latest-candidate quality and `${var.project_id}.cocoa_related_studio.source_quality_profiles` for source volume, missingness and distribution profiles. No data in a chart is not proof of health; VM metrics are expected only during scheduled uptime. See docs/operations/operational-telemetry.md."
         }
         }, {
         title = "Run outcomes and source coverage"
         logsPanel = {
           resourceNames = ["projects/${var.project_id}"]
-          filter        = "(logName=\"projects/${var.project_id}/logs/cocoa-operations\" OR (resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"check-analytics-delivery\" AND jsonPayload.event=\"operational_alert\")) NOT jsonPayload.engineering_validation=true"
+          filter        = "(logName=\"projects/${var.project_id}/logs/cocoa-operations\" OR (resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"check-analytics-delivery\" AND (jsonPayload.event=\"operational_alert\" OR jsonPayload.event=\"watchdog_complete\"))) NOT jsonPayload.engineering_validation=true"
         }
         }], [for chart in local.operations_charts : {
         title = chart.title

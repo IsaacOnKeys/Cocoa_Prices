@@ -114,6 +114,13 @@ The warehouse models acquisition, delivery and release as distinct identities:
 
 ## Data integrity and recovery
 
+The [quality and trust audit](docs/operations/data-quality-audit.md) maps all
+15 topics to controls, observable evidence and remaining gaps. The
+[data catalog](docs/data-catalog.md) defines 26 native assets and 234 columns,
+including units, ownership and declared lineage with impact tracing.
+[Source advisories](docs/operations/source-quality-monitoring.md) expose volume,
+missingness, distribution shifts and explicit evidence limits in the watchdog.
+
 | Control | Implementation and evidence |
 | --- | --- |
 | Complete, bounded acquisition | Avro contracts, deadlines and selective retries. All three feeds require generation/hash-verified receipts, exact revision inventories, staging reconciliation and freshness checks. Revision overlap expands from 30 to at most 90 dates. [Schemas](schemas/README.md), [requests](docs/operations/bounded-source-requests.md), [completion gates](docs/operations/required-feed-completion.md) |
@@ -129,9 +136,14 @@ The warehouse models acquisition, delivery and release as distinct identities:
   OIDC transport, IAP administration and private buckets. Secret Manager and
   short-lived credentials keep secrets outside Git and deployment bundles.
   [Security and permission probes](docs/operations/security-governance.md)
-- **Reproducible delivery:** Terraform with versioned private state, deterministic
+- **Infrastructure as code:** Terraform manages 135 cloud resources and a separate
+  state bucket. Full live plans matched the managed infrastructure on December 9,
+  2026; all five deployed function archives matched repository source.
+  [Scope and inventory](docs/infrastructure/terraform.md).
+- **Reproducible delivery:** versioned private Terraform state, deterministic
   ZIPs, Git-pinned bundles, SHA-pinned Actions, digest-pinned images and separate
-  Python constraints. Promotion retains compatible DAG/SQL versions and rollback
+  Python constraints. Application SQL, Airflow runtime and data restoration have
+  separate deployment steps; promotion retains compatible versions and rollback
   artifacts. [Terraform](infra/terraform/README.md), [deployment](docs/operations/application-deployment.md)
 - **Operational visibility:** correlated logs/metrics cover runs, source ages,
   request errors/latency, backlog, dead letters and VM health. An independent

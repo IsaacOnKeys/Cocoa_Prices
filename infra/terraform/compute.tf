@@ -83,9 +83,11 @@ resource "google_compute_instance" "airflow" {
     }
   }
 
+  # Initial SSH/OS Config seed only; installed Airflow services and live SSH
+  # metadata are maintained separately and retained by ignore_changes below.
   metadata = {
     enable-osconfig = "TRUE"
-    startup-script  = "#!C:/Program Files/Git/usr/bin/bash\nsystemctl enable ssh || true\nsystemctl restart ssh || true"
+    startup-script  = "#!/bin/bash\nsystemctl enable ssh || true\nsystemctl restart ssh || true"
   }
 
   scheduling {
