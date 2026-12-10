@@ -6,3 +6,23 @@ select = ["E4", "E7", "E9", "F"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source_dirs = ["functions", "airflow/dags", "pipelines", "scripts"]
+data_file = ".build/coverage/.coverage"
+relative_files = true
+
+[tool.coverage.report]
+include_namespace_packages = true
+show_missing = true
+precision = 1
+
+[tool.coverage.html]
+directory = ".build/coverage/html"
+
+[tool.coverage.xml]
+output = ".build/coverage/coverage.xml"
+
+[tool.coverage.json]
+output = ".build/coverage/coverage.json"

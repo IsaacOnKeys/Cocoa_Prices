@@ -44,7 +44,71 @@ jobs:
         run: python scripts/deploy/package_functions.py all
 
       - name: Unit and migration tests
-        run: python -m pytest -q --basetemp=.build/pytest-ci
+        run: python -m coverage run -m pytest -q --basetemp=.build/pytest-ci
+
+      - name: Coverage reports and badge
+        if: always()
+        run: |
+          python -m coverage report
+          python -m coverage json
+          python -m coverage xml
+          python -m coverage html
+          python scripts/development/coverage_badge.py
+
+      - name: Retain coverage reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: |
+            .build/coverage/coverage.svg
+            .build/coverage/coverage.json
+            .build/coverage/coverage.xml
+            .build/coverage/html/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Diff whitespace
         run: git diff --check
+
+  publish-coverage:
+    name: Publish default-branch coverage badge
+    needs: checks
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: .build/published-coverage
+
+      - name: Update badge branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Publish only a badge and its originating commit/run; never main-branch source.
+          mkdir -p .build/badge-publication
+          cp .build/published-coverage/coverage.svg .build/badge-publication/coverage.svg
+          printf 'Source commit: %s\nWorkflow run: %s/%s/actions/runs/%s\n' \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            > .build/badge-publication/README.txt
+          cd .build/badge-publication
+          git init --initial-branch=coverage-badge
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add coverage.svg README.txt
+          git commit -m "Coverage for $GITHUB_SHA"
+          gh auth setup-git
+          git remote add origin "https://github.com/$GH_REPO.git"
+          # This branch contains generated files only; no source-branch writes.
+          badge_head=$(git ls-remote origin refs/heads/coverage-badge | cut -f1)
+          git push --force-with-lease="refs/heads/coverage-badge:$badge_head" \
+            origin HEAD:refs/heads/coverage-badge

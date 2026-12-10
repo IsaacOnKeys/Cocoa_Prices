@@ -2,6 +2,39 @@
 
 Ordinary CI remains credential-free and Python 3.11 only. The manually dispatched `Runtime components` workflow adds real Airflow/DirectRunner execution and five isolated function environments. It has no GCP authentication, secrets or permission to deploy, and does not invoke suppliers or paid training. Dispatch it when runtime dependencies or component behavior change; do not add it to every documentation push.
 
+## Python coverage and GitHub badge
+
+CI measures statement and branch coverage with coverage.py, including unexecuted
+Python files under `functions`, `airflow/dags`, `pipelines` and `scripts`.
+Tests, generated files and dependencies are outside that source scope. The total
+percentage combines covered statements and branch opportunities; it is not the
+percentage of data-quality topics or live cloud paths verified. Extracted-function
+tests with synthetic filenames may not be attributed to their original modules.
+SQL/Terraform checks and the manual component/native probes remain separate.
+
+Each CI run retains a 14-day `coverage-report` artifact with HTML, XML, JSON and
+the measured SVG badge, plus a GitHub job summary. After successful pushes to the
+default branch, a separate job publishes the badge and source commit/run reference
+to the generated `coverage-badge` branch. Only that publishing job has repository
+write permission; pull requests cannot update the badge. No external coverage
+account, token or Pages configuration is required. The README badge links to CI;
+its percentage reflects the latest successful default-branch publication, not an
+unmerged pull request. It becomes available after the first successful push/run.
+
+To reproduce locally after installing `requirements-dev.txt`:
+
+```bash
+python -m coverage run -m pytest -q --basetemp=.build/pytest-coverage
+python -m coverage report
+python -m coverage json
+python -m coverage html
+python scripts/development/coverage_badge.py
+```
+
+Reports and the coverage database stay in ignored `.build/coverage/`. No minimum
+percentage is enforced; the badge reports the measured baseline without excluding
+untested application files to improve it.
+
 ## Dependency ownership
 
 | Environment | Requirements / constraints | Validation |

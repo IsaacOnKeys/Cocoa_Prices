@@ -1,5 +1,7 @@
 # Cocoa Price Analytics and Forecasting
 
+[![Python test coverage](https://raw.githubusercontent.com/IsaacOnKeys/Cocoa_Prices/coverage-badge/coverage.svg)](https://github.com/IsaacOnKeys/Cocoa_Prices/actions/workflows/ci.yml)
+
 A deployed Google Cloud data platform that turns cocoa, oil and weather data
 into a validated daily analytics release and one **40-day-ahead cocoa price
 forecast**. An analyst can explore price history, compare potential drivers and
