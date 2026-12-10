@@ -61,7 +61,7 @@ def gate(monkeypatch):
              'AirflowException': AirflowException, 'AirflowFailException': AirflowFailException,
              'FEEDS': [{'key': key, 'trigger_topic': topic} for key, topic in
                        [('cocoa', None), ('oil', 'eia-oil-trigger'), ('weather', 'weather-trigger')]]}
-    exec(compile(ast.Module(body=nodes, type_ignores=[]), 'required_feed_completion', 'exec'), scope)
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT/'airflow/dags/cocoa_daily.py'), 'exec'), scope)
     run = SimpleNamespace(dag_id='cocoa_daily', run_id='unit-required', run_type='scheduled', conf={},
                           start_date=datetime(2026, 10, 29, 18, tzinfo=timezone.utc),
                           data_interval_end=datetime(2026, 10, 29, 18, tzinfo=timezone.utc))

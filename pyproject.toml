@@ -9,11 +9,13 @@ testpaths = ["tests"]
 
 [tool.coverage.run]
 branch = true
+plugins = ["scripts.development.coverage_sources"]
 source_dirs = ["functions", "airflow/dags", "pipelines", "scripts"]
 data_file = ".build/coverage/.coverage"
 relative_files = true
 
 [tool.coverage.report]
+fail_under = 90
 include_namespace_packages = true
 show_missing = true
 precision = 1

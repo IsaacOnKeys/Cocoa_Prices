@@ -113,3 +113,33 @@ def test_partial_batch_does_not_commit_coverage(cocoa, monkeypatch, capsys, arch
     progress.complete.assert_not_called()
     output = capsys.readouterr().out
     assert 'acquisition_complete' not in output and 'private-sdk-canary' not in output
+
+
+@pytest.mark.parametrize('defect', ['series', 'pagination', 'count', 'page', 'row', 'blank', 'homepage_shape', 'homepage_old'])
+def test_publisher_schema_and_pagination_changes_fail_closed(cocoa, defect):
+    rows = setup(cocoa)
+    markup = page()
+    homepage = html([('27/10/2026', '5,121.21')])
+    document = {'recordsTotal': str(len(rows)), 'recordsFiltered': str(len(rows)), 'data': rows}
+    if defect == 'series':
+        markup = markup.replace('"tableWpId": 26', '"tableWpId": 99')
+    elif defect == 'pagination':
+        markup = markup.replace('get_wdtable', 'changed_endpoint')
+    elif defect == 'count':
+        document['recordsFiltered'] = '999'
+    elif defect == 'page':
+        document['data'] = rows[:-1]
+    elif defect == 'row':
+        rows[0] = ['unexpected']
+    elif defect == 'blank':
+        document['data'] = [['1', '', '', '', '', '']]
+        document['recordsTotal'] = document['recordsFiltered'] = '1'
+    elif defect == 'homepage_shape':
+        homepage = homepage.replace('<td>27/10/2026</td>', '')
+    elif defect == 'homepage_old':
+        homepage = html([('01/09/2026', '5,121.21')])
+    cocoa.requests.get.side_effect = lambda url, **_: SimpleNamespace(status_code=200, text=markup if '/statistics/' in url else homepage)
+    cocoa.requests.post.return_value = SimpleNamespace(status_code=200, json=lambda: document)
+    with pytest.raises(RuntimeError, match='Invalid or incomplete ICCO'):
+        cocoa.module.fetch_window(date(2026, 9, 29), date(2026, 10, 28), deadline=time.monotonic()+40)
+    cocoa.publisher.publish.assert_not_called()

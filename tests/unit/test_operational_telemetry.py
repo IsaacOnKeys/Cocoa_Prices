@@ -32,7 +32,7 @@ def logger(monkeypatch):
     scope=dict(GCP_PROJECT='unit-project',hashlib=hashlib,json=json,datetime=datetime,timezone=timezone)
     node=next(n for n in ast.parse((ROOT/'airflow/dags/cocoa_daily.py').read_bytes()).body
               if isinstance(n,ast.FunctionDef) and n.name=='_emit_operational_event')
-    exec(compile(ast.Module(body=[node],type_ignores=[]),'operational_log','exec'),scope)
+    exec(compile(ast.Module(body=[node],type_ignores=[]),str(ROOT/'airflow/dags/cocoa_daily.py'),'exec'),scope)
     return SimpleNamespace(write=scope['_emit_operational_event'],session=session,ti=Mock(),hook=hook)
 
 

@@ -40,8 +40,8 @@ def main():
     summary = (f"Python coverage: **{totals['percent_covered']:.1f}%** (statements and branches).\n\n"
                f"- Lines: {totals['covered_lines']}/{totals['num_statements']}\n"
                f"- Branches: {totals['covered_branches']}/{totals['num_branches']}\n\n"
-               'Scope: credential-free tests over functions, Airflow DAGs, pipelines and scripts. '
-               'SQL, Terraform and live cloud/component execution are separate checks. '
+               'Scope: credential-free unit tests and real local Beam graphs over functions, Airflow DAGs, pipelines and scripts. '
+               'SQL, Terraform, native Airflow and live cloud validation are separate checks. '
                'Download the coverage-report artifact for file-level HTML, XML and JSON reports.\n')
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as output:

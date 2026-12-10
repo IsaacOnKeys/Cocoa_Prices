@@ -22,7 +22,7 @@ def adapter(monkeypatch):
     scope = gate.ns
     scope.update(BQ_PROC_FQN='unit-project.analytics_delivery.run_daily_pipeline',
                  RELEASE_PROCEDURE_SHA256=hashlib.sha256(b'verified fixture').hexdigest())
-    exec(compile(ast.Module(body=nodes,type_ignores=[]),'atomic_delivery_adapter','exec'),scope)
+    exec(compile(ast.Module(body=nodes,type_ignores=[]),str(Path(__file__).resolve().parents[2]/'airflow/dags/cocoa_daily.py'),'exec'),scope)
     accepted = {feed: {'acquisition_id': scope['_expected_acquisition'](feed,gate.run),
                       'acquired_at': '2026-10-29T18:00:03+00:00', 'observations': 31,
                       'receipt_object': 'immutable/'+feed,'receipt_generation':'12','receipt_sha256':'c'*64}

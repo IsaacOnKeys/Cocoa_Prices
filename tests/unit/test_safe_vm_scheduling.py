@@ -32,7 +32,7 @@ def window():
     tree = ast.parse((ROOT / "airflow/dags/cocoa_daily.py").read_bytes())
     names = {"_check_service_window", "capture_with_window", "trigger_with_window", "release_with_window"}
     exec(compile(ast.Module(body=[n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names],
-                            type_ignores=[]), "service_window", "exec"), scope)
+                            type_ignores=[]), str(ROOT / 'airflow/dags/cocoa_daily.py'), "exec"), scope)
     return SimpleNamespace(ns=scope, clock=Clock, fail=Fail)
 
 

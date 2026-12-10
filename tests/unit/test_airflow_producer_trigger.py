@@ -42,7 +42,7 @@ def trigger(monkeypatch):
     function = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == '_invoke_producer')
     namespace = {'PubSubHook': hooks, 'GCP_PROJECT': 'unit-project', 'uuid': uuid, 'datetime': datetime, 'timezone': timezone,
                  'AirflowException': AirflowException, 'AirflowFailException': AirflowFailException}
-    exec(compile(ast.Module(body=[function], type_ignores=[]), 'producer_trigger', 'exec'), namespace)
+    exec(compile(ast.Module(body=[function], type_ignores=[]), str(ROOT / 'airflow/dags/cocoa_daily.py'), 'exec'), namespace)
     return SimpleNamespace(call=namespace['_invoke_producer'], publisher=publisher, requests=requests,
                            transient=AirflowException, permanent=AirflowFailException,
                            run=SimpleNamespace(dag_id='cocoa_daily', run_id='unit-run'))

@@ -1,6 +1,6 @@
 # Isolated integration tests and runtime dependencies
 
-Ordinary CI remains credential-free and Python 3.11 only. The manually dispatched `Runtime components` workflow adds real Airflow/DirectRunner execution and five isolated function environments. It has no GCP authentication, secrets or permission to deploy, and does not invoke suppliers or paid training. Dispatch it when runtime dependencies or component behavior change; do not add it to every documentation push.
+Ordinary CI runs credential-free unit tests and real local Beam graphs on Python 3.11. The manually dispatched `Runtime components` workflow adds native Airflow failure propagation and container/dependency checks for Beam and five isolated function environments. Neither workflow has GCP authentication, secrets or permission to deploy, or invokes suppliers or paid training. Dispatch the container workflow when runtime dependencies or component behavior change.
 
 ## Python coverage and GitHub badge
 
@@ -8,9 +8,33 @@ CI measures statement and branch coverage with coverage.py, including unexecuted
 Python files under `functions`, `airflow/dags`, `pipelines` and `scripts`.
 Tests, generated files and dependencies are outside that source scope. The total
 percentage combines covered statements and branch opportunities; it is not the
-percentage of data-quality topics or live cloud paths verified. Extracted-function
-tests with synthetic filenames may not be attributed to their original modules.
-SQL/Terraform checks and the manual component/native probes remain separate.
+percentage of data-quality topics or live cloud paths verified. The coverage
+plugin maps executed packaged function copies to their repository source only
+when filename and SHA-256 identify one byte-identical source file. Changed or
+ambiguous copies receive no source attribution. Airflow extracted-function tests
+retain the original source filename and AST line numbers. Neither mechanism
+changes application code or the fixture's runtime file/resource paths.
+The Beam check uses its own constrained environment, actual DirectRunner graphs
+and local file IO. All network connections are forbidden. Coverage from its
+malformed-input and conflicting-revision cases is appended to the unit results.
+SQL/Terraform checks, native Airflow execution and live cloud probes remain separate.
+
+The December 9 investigation found that excluded temporary function packages and
+synthetic Airflow filenames understated the first baseline. Correcting attribution
+alone raised the same test run from 36.2% to 47.2%, with an unchanged denominator.
+The corrected baseline was **47.4% overall**, with 692 passing tests. The expanded
+suite now covers watchdog requests and failure reporting, complete DAG construction,
+backup encryption and restore orchestration, reviewed model/rollback commands,
+historical repair controls, and diagnostic setup/exercise/cleanup transitions.
+Retained-input reconstruction runs real Avro archives through the packaged ingestion
+handler. Cloud boundaries are simulated; these tests do not establish native provider
+behavior or execute the BigQuery SQL engine.
+
+Local validation on December 9: **990 tests passed**, followed by all three real
+Beam graphs with network access blocked (15 valid and 18 rejected fixture rows).
+Combined coverage was **90.3%**: **92.4% of statements** and **83.9% of branches**
+across 50 source files. This is local evidence; hosted CI and badge publication
+must pass after the changes reach GitHub.
 
 Each CI run retains a 14-day `coverage-report` artifact with HTML, XML, JSON and
 the measured SVG badge, plus a GitHub job summary. After successful pushes to the
@@ -21,19 +45,25 @@ account, token or Pages configuration is required. The README badge links to CI;
 its percentage reflects the latest successful default-branch publication, not an
 unmerged pull request. It becomes available after the first successful push/run.
 
-To reproduce locally after installing `requirements-dev.txt`:
+To reproduce the combined result after installing `requirements-dev.txt`
+(commands below use Bash; activate the development environment first):
 
 ```bash
 python -m coverage run -m pytest -q --basetemp=.build/pytest-coverage
+python -m venv .build/beam-test-env
+.build/beam-test-env/bin/python -m pip install -r pipelines/requirements.txt -c pipelines/constraints-python311.txt coverage==7.18.0
+PYTHONPATH="$PWD" .build/beam-test-env/bin/python -m coverage run --append tests/component/run_backfill_coverage.py --output-dir .build/coverage/beam-fixtures --recovery-cases --revision-cases
 python -m coverage report
 python -m coverage json
 python -m coverage html
 python scripts/development/coverage_badge.py
 ```
 
-Reports and the coverage database stay in ignored `.build/coverage/`. No minimum
-percentage is enforced; the badge reports the measured baseline without excluding
-untested application files to improve it.
+Reports and the coverage database stay in ignored `.build/coverage/`. Use a new,
+empty Beam output directory for each rerun. On Windows, use the environment's
+`Scripts/python.exe` and set `PYTHONPATH` to the repository root. CI enforces
+**90% combined statement/branch coverage** after both suites. Unexecuted application
+files remain in the denominator; no coverage exclusions were added.
 
 ## Dependency ownership
 
